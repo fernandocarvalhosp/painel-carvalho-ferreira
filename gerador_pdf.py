@@ -895,7 +895,7 @@ HTML_LAYOUT = """
             width: 37%;
             height: 57.5%;
 
-            padding: 26px 22px 10px 22px;
+            padding: 26px 22px 14px 22px;
 
             z-index: 2;
 
@@ -903,7 +903,7 @@ HTML_LAYOUT = """
 
             flex-direction: column;
 
-            justify-content: space-between;
+            justify-content: flex-start;
 
             overflow: hidden;
         }
@@ -915,7 +915,7 @@ HTML_LAYOUT = """
 
             text-align: center;
 
-            flex: 0 0 33%;
+            flex: 0 0 32%;
 
             display: flex;
 
@@ -923,14 +923,14 @@ HTML_LAYOUT = """
 
             justify-content: center;
 
-            margin-bottom: 6px;
+            margin-bottom: 10px;
         }
 
 
         .logo-img {
 
             max-width: 185px;
-            max-height: 82px;
+            max-height: 78px;
 
             object-fit: contain;
 
@@ -1007,9 +1007,9 @@ HTML_LAYOUT = """
 
             flex-direction: column;
 
-            justify-content: flex-start;
+            justify-content: center;
 
-            padding-top: 10px;
+            padding: 8px 0 12px 0;
         }
 
 
@@ -1019,7 +1019,7 @@ HTML_LAYOUT = """
 
             width: 100%;
 
-            font-size: 17pt;
+            font-size: 17.5pt;
 
             font-weight: 500;
 
@@ -1027,9 +1027,9 @@ HTML_LAYOUT = """
 
             color: #94a3b8;
 
-            margin: 0 0 3px 0;
+            margin: 0 0 6px 0;
 
-            line-height: 1.1;
+            line-height: 1.15;
 
             text-transform: uppercase;
         }
@@ -1041,7 +1041,7 @@ HTML_LAYOUT = """
 
             width: 100%;
 
-            font-size: 24pt;
+            font-size: 25pt;
 
             font-weight: 600;
 
@@ -1051,7 +1051,7 @@ HTML_LAYOUT = """
 
             color: #F7F5F0;
 
-            line-height: 1.12;
+            line-height: 1.15;
 
             overflow-wrap: anywhere;
         }
@@ -1061,43 +1061,17 @@ HTML_LAYOUT = """
 
             width: 100%;
 
-            font-size: 13pt;
+            font-size: 13.5pt;
 
             color: #cbd5e1;
 
             font-weight: 400;
 
-            margin-top: 8px;
+            margin-top: 12px;
 
             letter-spacing: 0.7px;
 
-            line-height: 1.28;
-
-            overflow-wrap: anywhere;
-        }
-
-
-        .valor-imovel {
-
-            width: 100%;
-
-            margin-top: auto;
-
-            padding-top: 10px;
-
-            padding-bottom: 4px;
-
-            border-top: 1px solid rgba(201, 171, 129, 0.35);
-
-            font-size: 20.5pt;
-
-            font-weight: 600;
-
-            color: #F7F5F0;
-
-            letter-spacing: 0.6px;
-
-            line-height: 1.15;
+            line-height: 1.35;
 
             overflow-wrap: anywhere;
         }
@@ -1242,7 +1216,7 @@ HTML_LAYOUT = """
             width: 60.5%;
             height: 32%;
 
-            padding: 18px 34px 12px 24px;
+            padding: 20px 34px 12px 24px;
 
             z-index: 2;
 
@@ -1306,9 +1280,7 @@ HTML_LAYOUT = """
 
             align-items: stretch;
 
-            padding: 10px 4px 2px 4px;
-
-            border-top: 1px solid rgba(201, 171, 129, 0.45);
+            padding: 8px 4px 2px 4px;
         }
 
 
@@ -1334,7 +1306,7 @@ HTML_LAYOUT = """
 
         .feature-item + .feature-item {
 
-            border-left: 1px solid rgba(201, 171, 129, 0.45);
+            border-left: 1px solid rgba(201, 171, 129, 0.55);
         }
 
 
@@ -1343,11 +1315,7 @@ HTML_LAYOUT = """
             width: 38px;
             height: 38px;
 
-            margin-bottom: 6px;
-
-            padding-bottom: 6px;
-
-            border-bottom: 1px solid rgba(201, 171, 129, 0.55);
+            margin-bottom: 8px;
 
             flex-shrink: 0;
 
@@ -1642,17 +1610,6 @@ HTML_LAYOUT = """
                     {{ titulo_3 }}
 
                 </div>
-
-
-                {% if valor %}
-
-                    <div class="valor-imovel">
-
-                        {{ valor }}
-
-                    </div>
-
-                {% endif %}
 
             </div>
 
@@ -2594,16 +2551,6 @@ def gerar_pdf(codigo_imovel):
         titulo_3=get_dado(
             dados,
             "TITULO 3"
-        ),
-
-
-        # -------------------------------------------------
-        # VALOR
-        # -------------------------------------------------
-
-        valor=get_dado(
-            dados,
-            "VALOR"
         ),
 
 
