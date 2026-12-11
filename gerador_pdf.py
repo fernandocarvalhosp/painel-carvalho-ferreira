@@ -1085,6 +1085,7 @@ HTML_LAYOUT = """
             left: 5%;
 
             width: 34.5%;
+            height: 34.5%;
 
             background: #06192a;
 
@@ -1105,6 +1106,20 @@ HTML_LAYOUT = """
             display: flex;
 
             flex-direction: column;
+
+            justify-content: center;
+        }
+
+
+        .specs-list {
+
+            width: 100%;
+
+            display: flex;
+
+            flex-direction: column;
+
+            justify-content: center;
         }
 
 
@@ -1118,7 +1133,7 @@ HTML_LAYOUT = """
 
             width: 100%;
 
-            padding: 6px 0;
+            padding: 7px 0;
         }
 
 
@@ -1200,7 +1215,7 @@ HTML_LAYOUT = """
 
             width: 100%;
 
-            margin: 5px 0;
+            margin: 6px 0;
 
             flex-shrink: 0;
         }
@@ -1620,48 +1635,52 @@ HTML_LAYOUT = """
 
             <div class="specs-card">
 
-                {% for spec in specs %}
+                <div class="specs-list">
+
+                    {% for spec in specs %}
 
 
-                    <div class="spec-row">
+                        <div class="spec-row">
 
 
-                        <div class="spec-icon-box">
+                            <div class="spec-icon-box">
 
-                            {{ spec.svg | safe }}
+                                {{ spec.svg | safe }}
+
+                            </div>
+
+
+                            <div class="spec-text-box">
+
+
+                                <span class="spec-label">
+
+                                    {{ spec.label }}
+
+                                </span>
+
+
+                                <span class="spec-value">
+
+                                    {{ spec.valor }}
+
+                                </span>
+
+                            </div>
 
                         </div>
 
 
-                        <div class="spec-text-box">
+                        {% if not loop.last %}
+
+                            <div class="spec-divider"></div>
+
+                        {% endif %}
 
 
-                            <span class="spec-label">
+                    {% endfor %}
 
-                                {{ spec.label }}
-
-                            </span>
-
-
-                            <span class="spec-value">
-
-                                {{ spec.valor }}
-
-                            </span>
-
-                        </div>
-
-                    </div>
-
-
-                    {% if not loop.last %}
-
-                        <div class="spec-divider"></div>
-
-                    {% endif %}
-
-
-                {% endfor %}
+                </div>
 
             </div>
 
