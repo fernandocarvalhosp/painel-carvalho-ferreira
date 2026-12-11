@@ -893,9 +893,9 @@ HTML_LAYOUT = """
             left: 0;
 
             width: 37%;
-            height: 57%;
+            height: 57.5%;
 
-            padding: 34px 22px 16px 22px;
+            padding: 26px 22px 10px 22px;
 
             z-index: 2;
 
@@ -903,7 +903,7 @@ HTML_LAYOUT = """
 
             flex-direction: column;
 
-            justify-content: flex-start;
+            justify-content: space-between;
 
             overflow: hidden;
         }
@@ -915,26 +915,34 @@ HTML_LAYOUT = """
 
             text-align: center;
 
-            margin-bottom: 22px;
+            flex: 0 0 33%;
+
+            display: flex;
+
+            flex-direction: column;
+
+            justify-content: center;
+
+            margin-bottom: 6px;
         }
 
 
         .logo-img {
 
-            max-width: 196px;
-            max-height: 104px;
+            max-width: 185px;
+            max-height: 82px;
 
             object-fit: contain;
 
             display: block;
 
-            margin: 0 auto 12px auto;
+            margin: 0 auto 8px auto;
         }
 
 
         .logo-symbol {
 
-            font-size: 32pt;
+            font-size: 30pt;
 
             font-weight: 300;
 
@@ -942,7 +950,7 @@ HTML_LAYOUT = """
 
             letter-spacing: -2px;
 
-            margin-bottom: 4px;
+            margin-bottom: 2px;
         }
 
 
@@ -950,13 +958,13 @@ HTML_LAYOUT = """
 
             font-family: 'Cormorant Garamond', serif;
 
-            font-size: 16pt;
+            font-size: 15.5pt;
 
             letter-spacing: 3px;
 
             font-weight: 500;
 
-            line-height: 1.16;
+            line-height: 1.12;
 
             color: #F7F5F0;
 
@@ -966,24 +974,24 @@ HTML_LAYOUT = """
 
         .logo-divider {
 
-            width: 48px;
+            width: 46px;
             height: 1px;
 
             background: #c9ab81;
 
-            margin: 8px auto 7px auto;
+            margin: 6px auto 5px auto;
         }
 
 
         .logo-subtitle {
 
-            font-size: 7.8pt;
+            font-size: 7.4pt;
 
             letter-spacing: 1.8px;
 
             color: #94a3b8;
 
-            margin-top: 4px;
+            margin-top: 2px;
 
             text-transform: uppercase;
         }
@@ -993,7 +1001,15 @@ HTML_LAYOUT = """
 
             width: 100%;
 
-            margin-top: 2px;
+            flex: 1;
+
+            display: flex;
+
+            flex-direction: column;
+
+            justify-content: flex-start;
+
+            padding-top: 10px;
         }
 
 
@@ -1003,7 +1019,7 @@ HTML_LAYOUT = """
 
             width: 100%;
 
-            font-size: 16.5pt;
+            font-size: 17pt;
 
             font-weight: 500;
 
@@ -1011,7 +1027,7 @@ HTML_LAYOUT = """
 
             color: #94a3b8;
 
-            margin: 0 0 2px 0;
+            margin: 0 0 3px 0;
 
             line-height: 1.1;
 
@@ -1025,7 +1041,7 @@ HTML_LAYOUT = """
 
             width: 100%;
 
-            font-size: 23pt;
+            font-size: 24pt;
 
             font-weight: 600;
 
@@ -1045,17 +1061,17 @@ HTML_LAYOUT = """
 
             width: 100%;
 
-            font-size: 12.5pt;
+            font-size: 13pt;
 
             color: #cbd5e1;
 
             font-weight: 400;
 
-            margin-top: 6px;
+            margin-top: 8px;
 
             letter-spacing: 0.7px;
 
-            line-height: 1.25;
+            line-height: 1.28;
 
             overflow-wrap: anywhere;
         }
@@ -1065,13 +1081,15 @@ HTML_LAYOUT = """
 
             width: 100%;
 
-            margin-top: 16px;
+            margin-top: auto;
 
-            padding-top: 12px;
+            padding-top: 10px;
+
+            padding-bottom: 4px;
 
             border-top: 1px solid rgba(201, 171, 129, 0.35);
 
-            font-size: 20pt;
+            font-size: 20.5pt;
 
             font-weight: 600;
 
@@ -1426,7 +1444,7 @@ HTML_LAYOUT = """
 
             font-weight: 700;
 
-            color: #06192a;
+            color: #c9ab81;
 
             font-size: 9.5pt;
 
@@ -1440,7 +1458,7 @@ HTML_LAYOUT = """
 
             font-size: 7.4pt;
 
-            color: #64748b;
+            color: #cbd5e1;
 
             margin-top: 2px;
 
