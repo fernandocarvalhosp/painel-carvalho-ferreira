@@ -15,7 +15,6 @@ Gera o dossiê/folha comercial do imóvel em memória (bytes).
 
 import base64
 import io
-import re
 import unicodedata
 from pathlib import Path
 
@@ -866,8 +865,8 @@ HTML_LAYOUT = """
             top: 0;
             right: 0;
 
-            width: 64%;
-            height: 62%;
+            width: 63%;
+            height: 59%;
 
             overflow: hidden;
 
@@ -893,12 +892,18 @@ HTML_LAYOUT = """
             top: 0;
             left: 0;
 
-            width: 36%;
-            height: 60%;
+            width: 37%;
+            height: 57%;
 
-            padding: 42px 24px 20px 24px;
+            padding: 34px 22px 16px 22px;
 
             z-index: 2;
+
+            display: flex;
+
+            flex-direction: column;
+
+            justify-content: flex-start;
 
             overflow: hidden;
         }
@@ -910,26 +915,26 @@ HTML_LAYOUT = """
 
             text-align: center;
 
-            margin-bottom: 28px;
+            margin-bottom: 22px;
         }
 
 
         .logo-img {
 
-            max-width: 151.8px;
-            max-height: 79.2px;
+            max-width: 196px;
+            max-height: 104px;
 
             object-fit: contain;
 
             display: block;
 
-            margin: 0 auto 14px auto;
+            margin: 0 auto 12px auto;
         }
 
 
         .logo-symbol {
 
-            font-size: 28pt;
+            font-size: 32pt;
 
             font-weight: 300;
 
@@ -937,7 +942,7 @@ HTML_LAYOUT = """
 
             letter-spacing: -2px;
 
-            margin-bottom: 2px;
+            margin-bottom: 4px;
         }
 
 
@@ -945,13 +950,13 @@ HTML_LAYOUT = """
 
             font-family: 'Cormorant Garamond', serif;
 
-            font-size: 15.5pt;
+            font-size: 16pt;
 
-            letter-spacing: 2.8px;
+            letter-spacing: 3px;
 
             font-weight: 500;
 
-            line-height: 1.18;
+            line-height: 1.16;
 
             color: #F7F5F0;
 
@@ -961,10 +966,10 @@ HTML_LAYOUT = """
 
         .logo-divider {
 
-            width: 45px;
+            width: 48px;
             height: 1px;
 
-            background: #F7F5F0;
+            background: #c9ab81;
 
             margin: 8px auto 7px auto;
         }
@@ -972,13 +977,13 @@ HTML_LAYOUT = """
 
         .logo-subtitle {
 
-            font-size: 8pt;
+            font-size: 7.8pt;
 
             letter-spacing: 1.8px;
 
             color: #94a3b8;
 
-            margin-top: 6px;
+            margin-top: 4px;
 
             text-transform: uppercase;
         }
@@ -988,7 +993,7 @@ HTML_LAYOUT = """
 
             width: 100%;
 
-            margin-top: 4px;
+            margin-top: 2px;
         }
 
 
@@ -998,17 +1003,19 @@ HTML_LAYOUT = """
 
             width: 100%;
 
-            font-size: 16pt;
+            font-size: 16.5pt;
 
             font-weight: 500;
 
-            letter-spacing: 1.3px;
+            letter-spacing: 1.4px;
 
             color: #94a3b8;
 
-            margin: 0;
+            margin: 0 0 2px 0;
 
-            line-height: 1;
+            line-height: 1.1;
+
+            text-transform: uppercase;
         }
 
 
@@ -1018,17 +1025,17 @@ HTML_LAYOUT = """
 
             width: 100%;
 
-            font-size: 22pt;
+            font-size: 23pt;
 
             font-weight: 600;
 
             letter-spacing: 1.1px;
 
-            margin: 0;
+            margin: 2px 0 0 0;
 
             color: #F7F5F0;
 
-            line-height: 1;
+            line-height: 1.12;
 
             overflow-wrap: anywhere;
         }
@@ -1038,15 +1045,17 @@ HTML_LAYOUT = """
 
             width: 100%;
 
-            font-size: 13pt;
+            font-size: 12.5pt;
 
-            color: #F7F5F0;
+            color: #cbd5e1;
 
-            font-weight: 300;
+            font-weight: 400;
 
-            margin-top: 8px;
+            margin-top: 6px;
 
-            letter-spacing: 0.8px;
+            letter-spacing: 0.7px;
+
+            line-height: 1.25;
 
             overflow-wrap: anywhere;
         }
@@ -1054,78 +1063,23 @@ HTML_LAYOUT = """
 
         .valor-imovel {
 
-            position: absolute;
+            width: 100%;
 
-            top: 400px;
-            left: 18%;
+            margin-top: 16px;
 
-            width: 60%;
+            padding-top: 12px;
 
-            z-index: 100;
+            border-top: 1px solid rgba(201, 171, 129, 0.35);
 
-            font-size: 24pt;
+            font-size: 20pt;
 
             font-weight: 600;
 
             color: #F7F5F0;
 
-            letter-spacing: 0.8px;
+            letter-spacing: 0.6px;
 
-            text-align: center;
-
-            white-space: nowrap;
-        }
-
-
-        .location-container {
-
-            width: 100%;
-
-            display: flex;
-
-            align-items: flex-end;
-
-            position: fixed;
-
-            top: 580px;
-
-            left: 45px;
-        }
-
-
-        .location-icon-box {
-
-            width: 35px;
-            height: 35px;
-
-            margin-right: 8px;
-
-            flex-shrink: 0;
-
-            margin-top: 1px;
-        }
-
-
-        .location-icon-box svg {
-
-            width: 100%;
-            height: 100%;
-        }
-
-
-        .localizacao-topo {
-
-            min-width: 0;
-
-            font-size: 8.5pt;
-
-            letter-spacing: 0.8px;
-
-            color: #94a3b8;
-
-            text-transform: uppercase;
-
-            line-height: 1.4;
+            line-height: 1.15;
 
             overflow-wrap: anywhere;
         }
@@ -1135,33 +1089,30 @@ HTML_LAYOUT = """
 
             position: absolute;
 
-            top: 56.5%;
-            left: 5.5%;
+            top: 57.5%;
+            left: 5%;
 
-            width: 33.5%;
-            height: 35.5%;
+            width: 34.5%;
 
             background: #06192a;
 
-            border: 1px solid #1e2d3d;
+            border: 1px solid rgba(201, 171, 129, 0.45);
 
-            border-radius: 2px;
+            border-radius: 3px;
 
-            padding: 24px 18px;
+            padding: 18px 18px;
 
-            color: white;
+            color: #ffffff;
 
             box-shadow:
-                -4px -4px 14px
-                rgba(0, 0, 0, 0.18);
+                0 10px 24px rgba(6, 25, 42, 0.24),
+                -3px 4px 14px rgba(0, 0, 0, 0.16);
 
             z-index: 10;
 
             display: flex;
 
             flex-direction: column;
-
-            justify-content: space-around;
         }
 
 
@@ -1174,13 +1125,15 @@ HTML_LAYOUT = """
             min-width: 0;
 
             width: 100%;
+
+            padding: 6px 0;
         }
 
 
         .spec-icon-box {
 
-            width: 32px;
-            height: 32px;
+            width: 30px;
+            height: 30px;
 
             margin-right: 12px;
 
@@ -1196,14 +1149,16 @@ HTML_LAYOUT = """
 
         .spec-icon-box svg {
 
-            width: 25px !important;
-            height: 25px !important;
+            width: 24px !important;
+            height: 24px !important;
         }
 
 
         .spec-text-box {
 
             min-width: 0;
+
+            flex: 1;
 
             display: flex;
 
@@ -1213,15 +1168,15 @@ HTML_LAYOUT = """
 
         .spec-label {
 
-            font-size: 10pt;
+            font-size: 8.5pt;
 
             letter-spacing: 1px;
 
-            color: #94a3b8;
+            color: #c9ab81;
 
             text-transform: uppercase;
 
-            font-weight: 500;
+            font-weight: 600;
 
             line-height: 1.15;
         }
@@ -1229,17 +1184,17 @@ HTML_LAYOUT = """
 
         .spec-value {
 
-            font-size: 13.5pt;
+            font-size: 12.5pt;
 
-            font-weight: 400;
+            font-weight: 500;
 
             margin-top: 3px;
 
-            color: #ffffff;
+            color: #f7f5f0;
 
             letter-spacing: 0.3px;
 
-            line-height: 1.1;
+            line-height: 1.2;
 
             overflow-wrap: anywhere;
         }
@@ -1249,9 +1204,11 @@ HTML_LAYOUT = """
 
             height: 1px;
 
-            background: #1a2b3c;
+            background: rgba(201, 171, 129, 0.42);
 
             width: 100%;
+
+            margin: 5px 0;
 
             flex-shrink: 0;
         }
@@ -1261,17 +1218,13 @@ HTML_LAYOUT = """
 
             position: absolute;
 
-            top: 62%;
+            top: 59%;
             right: 0;
 
-            width: 62%;
-            height: 31%;
+            width: 60.5%;
+            height: 32%;
 
-            padding:
-                20px
-                40px
-                10px
-                45px;
+            padding: 18px 34px 12px 24px;
 
             z-index: 2;
 
@@ -1285,28 +1238,27 @@ HTML_LAYOUT = """
 
         .description-wrapper {
 
-            border-left:
-                2px solid #06192a;
+            border-left: 2.5px solid #c9ab81;
 
             padding-left: 16px;
 
-            margin-top: 5px;
+            margin-top: 2px;
         }
 
 
         .diferencial-destaque {
 
-            font-size: 10pt;
+            font-size: 9.5pt;
 
             font-weight: 600;
 
             color: #06192a;
 
-            letter-spacing: 1.1px;
+            letter-spacing: 0.9px;
 
             text-transform: uppercase;
 
-            margin-bottom: 10px;
+            margin-bottom: 6px;
 
             display: block;
 
@@ -1316,7 +1268,7 @@ HTML_LAYOUT = """
 
         .description {
 
-            font-size: 10pt;
+            font-size: 9.8pt;
 
             line-height: 1.45;
 
@@ -1334,13 +1286,11 @@ HTML_LAYOUT = """
 
             justify-content: space-between;
 
-            align-items: flex-start;
+            align-items: stretch;
 
-            padding:
-                5px
-                6px
-                0
-                6px;
+            padding: 10px 4px 2px 4px;
+
+            border-top: 1px solid rgba(201, 171, 129, 0.45);
         }
 
 
@@ -1357,36 +1307,56 @@ HTML_LAYOUT = """
             flex-direction: column;
 
             align-items: center;
+
+            justify-content: flex-start;
+
+            padding: 4px 6px;
+        }
+
+
+        .feature-item + .feature-item {
+
+            border-left: 1px solid rgba(201, 171, 129, 0.45);
         }
 
 
         .feature-icon-box {
 
-            width: 28px;
-            height: 28px;
+            width: 38px;
+            height: 38px;
 
-            margin-bottom: 7px;
+            margin-bottom: 6px;
+
+            padding-bottom: 6px;
+
+            border-bottom: 1px solid rgba(201, 171, 129, 0.55);
 
             flex-shrink: 0;
+
+            display: flex;
+
+            align-items: center;
+
+            justify-content: center;
         }
 
 
         .feature-icon-box svg {
 
-            width: 100%;
-            height: 100%;
+            width: 32px !important;
+            height: 32px !important;
         }
 
 
         .feature-value {
 
-            font-size: 14pt;
+            font-size: 13.5pt;
 
-            font-weight: bold;
+            font-weight: 700;
 
             color: #06192a;
 
-            line-height: 1;
+            line-height: 1.1;
 
             min-height: 14pt;
         }
@@ -1394,13 +1364,13 @@ HTML_LAYOUT = """
 
         .feature-label {
 
-            font-size: 9pt;
+            font-size: 8.2pt;
 
             letter-spacing: 0.8px;
 
-            color: #94a3b8;
+            color: #64748b;
 
-            margin-top: 5px;
+            margin-top: 4px;
 
             text-transform: uppercase;
 
@@ -1414,14 +1384,13 @@ HTML_LAYOUT = """
 
             position: absolute;
 
-            bottom: 45px;
+            bottom: 48px;
 
             left: 5%;
 
             width: 90%;
 
-            border-top:
-                1px solid #94a3b8;
+            border-top: 1px solid rgba(201, 171, 129, 0.65);
 
             z-index: 2;
         }
@@ -1431,7 +1400,7 @@ HTML_LAYOUT = """
 
             position: absolute;
 
-            bottom: 15px;
+            bottom: 14px;
 
             left: 5%;
 
@@ -1445,7 +1414,7 @@ HTML_LAYOUT = """
 
             font-size: 8pt;
 
-            color: #94a3b8;
+            color: #64748b;
 
             letter-spacing: 0.5px;
 
@@ -1455,13 +1424,65 @@ HTML_LAYOUT = """
 
         .footer-brand {
 
-            font-weight: bold;
+            font-weight: 700;
 
             color: #06192a;
 
-            font-size: 9pt;
+            font-size: 9.5pt;
 
-            letter-spacing: 1px;
+            letter-spacing: 1.2px;
+
+            text-transform: uppercase;
+        }
+
+
+        .footer-tagline {
+
+            font-size: 7.4pt;
+
+            color: #64748b;
+
+            margin-top: 2px;
+
+            letter-spacing: 0.7px;
+
+            text-transform: uppercase;
+        }
+
+
+        .footer-right {
+
+            text-align: right;
+
+            border-right: 2px solid #c9ab81;
+
+            padding-right: 10px;
+        }
+
+
+        .footer-location {
+
+            font-weight: 700;
+
+            color: #06192a;
+
+            font-size: 8.5pt;
+
+            letter-spacing: 0.8px;
+
+            text-transform: uppercase;
+        }
+
+
+        .footer-year {
+
+            font-size: 7.8pt;
+
+            color: #64748b;
+
+            margin-top: 2px;
+
+            letter-spacing: 0.8px;
         }
 
 
@@ -1501,8 +1522,7 @@ HTML_LAYOUT = """
 
         .page-footer {
 
-            border-top:
-                1px solid #06192a;
+            border-top: 1px solid #06192a;
 
             padding-top: 12px;
 
@@ -1615,30 +1635,6 @@ HTML_LAYOUT = """
                     </div>
 
                 {% endif %}
-
-
-                <div class="location-container">
-
-
-                    <div class="location-icon-box">
-
-                        {{ svg_localizacao | safe }}
-
-                    </div>
-
-
-                    <div class="localizacao-topo">
-
-                        {{ bairro }}
-
-                        {% if cidade_uf %}
-                            <br>
-                            {{ cidade_uf }}
-                        {% endif %}
-
-                    </div>
-
-                </div>
 
             </div>
 
@@ -1787,35 +1783,26 @@ HTML_LAYOUT = """
                 </div>
 
 
-                <div
-                    style="
-                        font-size: 7.5pt;
-                        color: #718096;
-                        margin-top: 2px;
-                    "
-                >
+                <div class="footer-tagline">
 
-                    CARVALHO FERREIRA
+                    TRANSFORMA NEGÓCIOS EM CONQUISTAS.
 
                 </div>
 
             </div>
 
 
-            <div
-                style="
-                    text-align: right;
-                "
-            >
+            <div class="footer-right">
 
-                <div
-                    style="
-                        font-weight: bold;
-                        color: #06192a;
-                    "
-                >
+                <div class="footer-location">
 
-                    CONSULTORIA IMOBILIARIA
+                    {{ cidade_uf or "TAUBATÉ - SP" }}
+
+                </div>
+
+                <div class="footer-year">
+
+                    2026
 
                 </div>
 
@@ -2091,6 +2078,55 @@ def gerar_pdf(codigo_imovel):
 
 
     # =====================================================
+    # ENDEREÇO
+    # =====================================================
+
+    bairro = get_dado(
+        dados,
+        "BAIRRO"
+    )
+
+
+    cidade = get_dado(
+        dados,
+        "CIDADE"
+    )
+
+
+    uf = get_dado(
+        dados,
+        "UF",
+        "ESTADO"
+    )
+
+
+    if valor_preenchido(
+        uf
+    ):
+
+        cidade_uf = (
+            f"{cidade} - {uf}"
+            if valor_preenchido(cidade)
+            else str(uf)
+        )
+
+    else:
+
+        cidade_uf = cidade
+
+
+    partes_localizacao = [
+        str(p).strip()
+        for p in (bairro, cidade_uf)
+        if valor_preenchido(p)
+    ]
+
+    texto_localizacao = (
+        " • ".join(partes_localizacao)
+    )
+
+
+    # =====================================================
     # CAMPOS PRINCIPAIS
     # =====================================================
 
@@ -2107,164 +2143,201 @@ def gerar_pdf(codigo_imovel):
 
 
     # =====================================================
-    # ESPECIFICAÇÕES LATERAIS
+    # ESPECIFICAÇÕES LATERAIS (LOCALIZAÇÃO FIXA + ATÉ 2 FLEXÍVEIS)
     # =====================================================
+
+    specs = []
+
+    if valor_preenchido(texto_localizacao):
+
+        specs.append({
+
+            "label":
+                "Localização",
+
+            "valor":
+                texto_localizacao,
+
+            "svg":
+                carregar_icone_local(
+                    "localizacao.svg",
+                    "#c9ab81"
+                ),
+        })
+
+
+    candidatos_flexiveis = []
 
     if "apartamento" in tipo_lower:
 
-        label_campo1 = "Área Útil"
-
-        valor_campo1 = get_dado(
+        area_util = get_dado(
             dados,
-            "AREA UTIL"
+            "AREA UTIL",
+            "AREA CONSTRUIDA"
         )
 
-        icone_campo1 = "area.svg"
+        if valor_preenchido(area_util):
+
+            candidatos_flexiveis.append({
+
+                "label":
+                    "Área Útil",
+
+                "valor":
+                    area_util,
+
+                "svg":
+                    carregar_icone_local(
+                        "area.svg",
+                        "#f4f1ea"
+                    ),
+            })
 
 
-        label_campo2 = "Andar"
-
-        valor_campo2 = get_dado(
+        andar = get_dado(
             dados,
             "ANDAR"
         )
 
-        icone_campo2 = "andar.svg"
+        if valor_preenchido(andar):
+
+            candidatos_flexiveis.append({
+
+                "label":
+                    "Andar",
+
+                "valor":
+                    andar,
+
+                "svg":
+                    carregar_icone_local(
+                        "andar.svg",
+                        "#f4f1ea"
+                    ),
+            })
 
 
-        label_campo3 = "IPTU"
+        condominio = get_dado(
+            dados,
+            "CONDOMINIO"
+        )
 
-        valor_campo3 = get_dado(
+        if valor_preenchido(condominio):
+
+            candidatos_flexiveis.append({
+
+                "label":
+                    "Condomínio",
+
+                "valor":
+                    condominio,
+
+                "svg":
+                    carregar_icone_local(
+                        "condominio.svg",
+                        "#f4f1ea"
+                    ),
+            })
+
+
+        iptu = get_dado(
             dados,
             "IPTU"
         )
 
-        icone_campo3 = "iptu.svg"
+        if valor_preenchido(iptu):
+
+            candidatos_flexiveis.append({
+
+                "label":
+                    "IPTU",
+
+                "valor":
+                    iptu,
+
+                "svg":
+                    carregar_icone_local(
+                        "iptu.svg",
+                        "#f4f1ea"
+                    ),
+            })
 
 
     else:
 
-        label_campo1 = "Área Útil"
-
-        valor_campo1 = get_dado(
+        area_util = get_dado(
             dados,
-            "AREA UTIL"
+            "AREA UTIL",
+            "AREA CONSTRUIDA"
         )
 
-        icone_campo1 = "area.svg"
+        if valor_preenchido(area_util):
+
+            candidatos_flexiveis.append({
+
+                "label":
+                    "Área Útil",
+
+                "valor":
+                    area_util,
+
+                "svg":
+                    carregar_icone_local(
+                        "area.svg",
+                        "#f4f1ea"
+                    ),
+            })
 
 
-        label_campo2 = "Área do Terreno"
-
-        valor_campo2 = get_dado(
+        area_terreno = get_dado(
             dados,
-            "AREA TOTAL"
+            "AREA TOTAL",
+            "AREA TERRENO"
         )
 
-        icone_campo2 = "terreno.svg"
+        if valor_preenchido(area_terreno):
+
+            candidatos_flexiveis.append({
+
+                "label":
+                    "Área do Terreno",
+
+                "valor":
+                    area_terreno,
+
+                "svg":
+                    carregar_icone_local(
+                        "terreno.svg",
+                        "#f4f1ea"
+                    ),
+            })
 
 
-        label_campo3 = "IPTU"
-
-        valor_campo3 = get_dado(
+        iptu = get_dado(
             dados,
             "IPTU"
         )
 
-        icone_campo3 = "iptu.svg"
+        if valor_preenchido(iptu):
+
+            candidatos_flexiveis.append({
+
+                "label":
+                    "IPTU",
+
+                "valor":
+                    iptu,
+
+                "svg":
+                    carregar_icone_local(
+                        "iptu.svg",
+                        "#f4f1ea"
+                    ),
+            })
 
 
-    specs = []
-
-
-    if valor_preenchido(
-        valor_campo1
-    ):
-
-        specs.append({
-
-            "label":
-                label_campo1,
-
-            "valor":
-                valor_campo1,
-
-            "svg":
-                carregar_icone_local(
-                    icone_campo1,
-                    "#f4f1ea"
-                ),
-        })
-
-
-    if valor_preenchido(
-        valor_campo2
-    ):
-
-        specs.append({
-
-            "label":
-                label_campo2,
-
-            "valor":
-                valor_campo2,
-
-            "svg":
-                carregar_icone_local(
-                    icone_campo2,
-                    "#f4f1ea"
-                ),
-        })
-
-
-    if valor_preenchido(
-        valor_campo3
-    ):
-
-        specs.append({
-
-            "label":
-                label_campo3,
-
-            "valor":
-                valor_campo3,
-
-            "svg":
-                carregar_icone_local(
-                    icone_campo3,
-                    "#f4f1ea"
-                ),
-        })
-
-
-    # -----------------------------------------------------
-    # CONDOMÍNIO
-    # -----------------------------------------------------
-
-    condominio = get_dado(
-        dados,
-        "CONDOMINIO"
-    )
-
-
-    if valor_preenchido(
-        condominio
-    ):
-
-        specs.append({
-
-            "label":
-                "Condomínio",
-
-            "valor":
-                condominio,
-
-            "svg":
-                carregar_icone_local(
-                    "condominio.svg",
-                    "#f4f1ea"
-                ),
-        })
+    # Limita rigorosamente a no máximo 2 informações flexíveis
+    specs.extend(candidatos_flexiveis[:2])
 
 
     # =====================================================
@@ -2384,44 +2457,6 @@ def gerar_pdf(codigo_imovel):
 
 
     # =====================================================
-    # ENDEREÇO
-    # =====================================================
-
-    bairro = get_dado(
-        dados,
-        "BAIRRO"
-    )
-
-
-    cidade = get_dado(
-        dados,
-        "CIDADE"
-    )
-
-
-    uf = get_dado(
-        dados,
-        "UF",
-        "ESTADO"
-    )
-
-
-    if valor_preenchido(
-        uf
-    ):
-
-        cidade_uf = (
-            f"{cidade} / {uf}"
-            if valor_preenchido(cidade)
-            else str(uf)
-        )
-
-    else:
-
-        cidade_uf = cidade
-
-
-    # =====================================================
     # CAMPOS DE PUBLICAÇÃO
     # =====================================================
     #
@@ -2512,16 +2547,6 @@ def gerar_pdf(codigo_imovel):
         fonte_manrope_semibold=fonte_local(
             "MANROPE",
             "Manrope-SemiBold.ttf"
-        ),
-
-
-        # -------------------------------------------------
-        # ÍCONE LOCALIZAÇÃO
-        # -------------------------------------------------
-
-        svg_localizacao=carregar_icone_local(
-            "localizacao.svg",
-            "#f4f1ea"
         ),
 
 
