@@ -531,6 +531,7 @@ HTML_LAYOUT = r"""
         font-size: 42pt;
         font-weight: 600;
         letter-spacing: 1.1px;
+        text-align: center;
         margin: 0;
         color: #F7F5F0;
         line-height: 1;
