@@ -476,7 +476,7 @@ HTML_LAYOUT = r"""
     }
 
     .logo-symbol {
-        font-size: 28pt;
+        font-size: 48pt;
         font-weight: 300;
         color: #e2e8f0;
         letter-spacing: -2px;
@@ -501,7 +501,7 @@ HTML_LAYOUT = r"""
     }
 
     .logo-subtitle {
-        font-size: 8pt;
+        font-size: 18pt;
         letter-spacing: 1.8px;
         color: #94a3b8;
         margin-top: 6px;
