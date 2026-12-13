@@ -485,7 +485,7 @@ HTML_LAYOUT = r"""
 
     .logo-title {
         font-family: 'Cormorant Garamond', serif;
-        font-size: 15.5pt;
+        font-size: 25.5pt;
         letter-spacing: 2.8px;
         font-weight: 500;
         line-height: 1.18;
