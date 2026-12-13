@@ -576,8 +576,8 @@ HTML_LAYOUT = r"""
     }
 
     .spec-icon-box {
-        width: 29px;
-        height: 29px;
+        width: 27px;
+        height: 27px;
         margin-right: 10px;
         flex-shrink: 0;
         display: flex;
