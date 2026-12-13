@@ -533,7 +533,7 @@ HTML_LAYOUT = r"""
         letter-spacing: 1.1px;
         text-align: center;
         margin: 0;
-        color: #F7F5F0;
+        color: #C9AB81;
         line-height: 1;
         overflow-wrap: anywhere;
     }
@@ -556,7 +556,7 @@ HTML_LAYOUT = r"""
         width: 33.5%;
         height: 28%;
         background: #06192a;
-        border: 1px solid #26384A;
+        border: 1px solid #C9AB81;
         border-radius: 2px;
         padding: 17px 16px 15px;
         color: #F7F5F0;
