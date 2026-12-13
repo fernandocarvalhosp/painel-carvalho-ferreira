@@ -501,7 +501,7 @@ HTML_LAYOUT = r"""
     }
 
     .logo-subtitle {
-        font-size: 18pt;
+        font-size: 14pt;
         letter-spacing: 1.8px;
         color: #94a3b8;
         margin-top: 6px;
@@ -516,7 +516,7 @@ HTML_LAYOUT = r"""
     .tipo-imovel {
         font-family: 'Cormorant Garamond', serif;
         width: 100%;
-        font-size: 16pt;
+        font-size: 26pt;
         font-weight: 500;
         letter-spacing: 1.3px;
         color: #94a3b8;
@@ -527,7 +527,7 @@ HTML_LAYOUT = r"""
     .destaque-imovel {
         font-family: 'Cormorant Garamond', serif;
         width: 100%;
-        font-size: 22pt;
+        font-size: 32pt;
         font-weight: 600;
         letter-spacing: 1.1px;
         margin: 0;
@@ -538,7 +538,7 @@ HTML_LAYOUT = r"""
 
     .nome-imovel {
         width: 100%;
-        font-size: 13pt;
+        font-size: 22pt;
         color: #F7F5F0;
         font-weight: 300;
         margin-top: 8px;
