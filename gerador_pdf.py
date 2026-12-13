@@ -925,6 +925,7 @@ HTML_LAYOUT = r"""
 
         <div class="footer-content">
             <div>
+                <div class="footer-brand">CARVALHO FERREIRA</div>
                 <div style="font-size:9pt;color:#06192a;margin-top:2px;">
                     CARVALHO FERREIRA
                 </div>
