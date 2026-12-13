@@ -676,8 +676,8 @@ HTML_LAYOUT = r"""
     /* Preço abaixo do card, na área clara. */
     .valor-imovel {
         position: absolute;
-        top: 86.2%;
-        left: 5.5%;
+        top: 90%;
+        left: 2.5%;
         width: 33.5%;
         min-height: 28px;
         z-index: 11;
@@ -925,7 +925,7 @@ HTML_LAYOUT = r"""
 
         <div class="footer-content">
             <div>
-                <div style="font-size:9pt;color:#F7F5F0;margin-top:2px;">
+                <div style="font-size:10.5pt;color:#F7F5F0;margin-top:2px;">
                     CARVALHO FERREIRA
                 </div>
             </div>
