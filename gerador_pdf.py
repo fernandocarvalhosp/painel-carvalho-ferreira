@@ -597,7 +597,7 @@ HTML_LAYOUT = r"""
     }
 
     .spec-label {
-        font-size: 8.2pt;
+        font-size: 9.2pt;
         letter-spacing: 0.8px;
         color: #94a3b8;
         text-transform: uppercase;
@@ -606,7 +606,7 @@ HTML_LAYOUT = r"""
     }
 
     .spec-value {
-        font-size: 11.5pt;
+        font-size: 12.5pt;
         font-weight: 400;
         margin-top: 3px;
         color: #ffffff;
@@ -746,7 +746,7 @@ HTML_LAYOUT = r"""
 
     .feature-icon-box {
         width: 38px;
-        height: 38px;
+        height: 45px;
         margin-bottom: 7px;
         flex-shrink: 0;
     }
