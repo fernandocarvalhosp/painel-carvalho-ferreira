@@ -651,7 +651,7 @@ HTML_LAYOUT = r"""
     }
 
     .location-label {
-        font-size: 12.5pt;
+        font-size: 9.2pt;
         letter-spacing: 0.8px;
         color: #94a3b8;
         text-transform: uppercase;
@@ -681,7 +681,7 @@ HTML_LAYOUT = r"""
         width: 33.5%;
         min-height: 28px;
         z-index: 11;
-        color: #06192a;
+        color: #ffffff;
         font-size: 19pt;
         font-weight: 600;
         letter-spacing: 0.2px;
@@ -925,8 +925,7 @@ HTML_LAYOUT = r"""
 
         <div class="footer-content">
             <div>
-                <div class="footer-brand">CARVALHO FERREIRA</div>
-                <div style="font-size:7.5pt;color:#718096;margin-top:2px;">
+                <div style="font-size:9pt;color:#06192a;margin-top:2px;">
                     CARVALHO FERREIRA
                 </div>
             </div>
