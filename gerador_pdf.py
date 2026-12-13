@@ -501,7 +501,7 @@ HTML_LAYOUT = r"""
     }
 
     .logo-subtitle {
-        font-size: 12pt;
+        font-size: 11pt;
         letter-spacing: 1.8px;
         color: #94a3b8;
         margin-top: 6px;
@@ -521,6 +521,7 @@ HTML_LAYOUT = r"""
         letter-spacing: 1.3px;
         color: #94a3b8;
         margin: 0;
+        margin-top: 50px;
         line-height: 1;
     }
 
@@ -538,7 +539,7 @@ HTML_LAYOUT = r"""
 
     .nome-imovel {
         width: 100%;
-        font-size: 18pt;
+        font-size: 16pt;
         color: #F7F5F0;
         font-weight: 300;
         margin-top: 8px;
