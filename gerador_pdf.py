@@ -516,10 +516,10 @@ HTML_LAYOUT = r"""
     .tipo-imovel {
         font-family: 'Cormorant Garamond', serif;
         width: 100%;
-        font-size: 26pt;
+        font-size: 28pt;
         font-weight: 500;
         letter-spacing: 1.3px;
-        color: #94a3b8;
+        color: #F7F5F0;
         margin: 0;
         margin-top: 100px;
         line-height: 1;
@@ -528,7 +528,7 @@ HTML_LAYOUT = r"""
     .destaque-imovel {
         font-family: 'Cormorant Garamond', serif;
         width: 100%;
-        font-size: 42pt;
+        font-size: 48pt;
         font-weight: 600;
         letter-spacing: 1.1px;
         text-align: center;
@@ -651,7 +651,7 @@ HTML_LAYOUT = r"""
     }
 
     .location-label {
-        font-size: 8.2pt;
+        font-size: 12.5pt;
         letter-spacing: 0.8px;
         color: #94a3b8;
         text-transform: uppercase;
@@ -710,7 +710,7 @@ HTML_LAYOUT = r"""
     }
 
     .diferencial-destaque {
-        font-size: 10pt;
+        font-size: 12.5pt;
         font-weight: 600;
         color: #06192a;
         letter-spacing: 1.1px;
@@ -721,7 +721,7 @@ HTML_LAYOUT = r"""
     }
 
     .description {
-        font-size: 10pt;
+        font-size: 12.5pt;
         line-height: 1.45;
         color: #2d3748;
         font-weight: 400;
@@ -800,7 +800,7 @@ HTML_LAYOUT = r"""
     .footer-brand {
         font-weight: bold;
         color: #06192a;
-        font-size: 9pt;
+        font-size: 11pt;
         letter-spacing: 1px;
     }
 
