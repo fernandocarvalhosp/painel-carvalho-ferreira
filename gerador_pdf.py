@@ -597,7 +597,7 @@ HTML_LAYOUT = r"""
     }
 
     .spec-label {
-        font-size: 9.2pt;
+        font-size: 10.2pt;
         letter-spacing: 0.8px;
         color: #94a3b8;
         text-transform: uppercase;
@@ -651,7 +651,7 @@ HTML_LAYOUT = r"""
     }
 
     .location-label {
-        font-size: 9.2pt;
+        font-size: 10.2pt;
         letter-spacing: 0.8px;
         color: #94a3b8;
         text-transform: uppercase;
@@ -668,7 +668,7 @@ HTML_LAYOUT = r"""
 
     .location-city {
         color: #cbd5e1;
-        font-size: 8.2pt;
+        font-size: 9.2pt;
         margin-top: 2px;
         overflow-wrap: anywhere;
     }
@@ -721,7 +721,7 @@ HTML_LAYOUT = r"""
     }
 
     .description {
-        font-size: 12.5pt;
+        font-size: 11pt;
         line-height: 1.45;
         color: #2d3748;
         font-weight: 400;
