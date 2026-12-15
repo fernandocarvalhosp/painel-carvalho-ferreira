@@ -5,11 +5,12 @@ import os
 from pathlib import Path
 import importlib
 import streamlit as st
-import gerador_pdf
+
 
 from google.oauth2 import service_account
 from googleapiclient.discovery import build
 
+import gerador_pdf
 
 # =========================================================
 # RAIZ DO PROJETO
