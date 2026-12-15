@@ -631,10 +631,6 @@ HTML_LAYOUT = r"""
         margin: 0;
     }
 
-    .spec-divider:last-child {
-        display: none;
-    }
-
     .location-row {
         display: flex;
         align-items: center;
@@ -878,20 +874,24 @@ HTML_LAYOUT = r"""
 
         {% if specs or bairro or cidade_uf %}
             <div class="specs-card">
-                <div class="specs-list">
-                    {% for spec in specs %}
-                        <div class="spec-row">
-                            <div class="spec-icon-box">{{ spec.svg | safe }}</div>
-                            <div class="spec-text-box">
-                                <span class="spec-label">{{ spec.label }}</span>
-                                <span class="spec-value">{{ spec.valor }}</span>
+                {% if specs %}
+                    <div class="specs-list">
+                        {% for spec in specs %}
+                            <div class="spec-row">
+                                <div class="spec-icon-box">{{ spec.svg | safe }}</div>
+                                <div class="spec-text-box">
+                                    <span class="spec-label">{{ spec.label }}</span>
+                                    <span class="spec-value">{{ spec.valor }}</span>
+                                </div>
                             </div>
-                        </div>
-                        {% if not loop.last %}
-                            <div class="spec-divider"></div>
-                        {% endif %}
-                    {% endfor %}
-                </div>
+                            {% if not loop.last %}
+                                <div class="spec-divider"></div>
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+
+                    <div class="spec-divider" style="margin-bottom: 10px;"></div>
+                {% endif %}
 
                 <div class="location-row">
                     <div class="location-icon-box">{{ svg_localizacao | safe }}</div>
