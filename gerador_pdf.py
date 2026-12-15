@@ -548,7 +548,8 @@ HTML_LAYOUT = r"""
         overflow-wrap: anywhere;
     }
 
-    /* Card principal: três dados variáveis e localização fixa. */
+    /* Card principal: cada informação ocupa uma divisão igual.
+       A localização permanece fixa na parte inferior do card. */
     .specs-card {
         position: absolute;
         top: 56.5%;
@@ -564,15 +565,22 @@ HTML_LAYOUT = r"""
         z-index: 10;
         display: flex;
         flex-direction: column;
-        justify-content: space-between;
+    }
+
+    .specs-list {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
     }
 
     .spec-row {
+        flex: 1;
         display: flex;
         align-items: center;
         min-width: 0;
         width: 100%;
-        min-height: 34px;
+        min-height: 0;
     }
 
     .spec-icon-box {
@@ -620,7 +628,11 @@ HTML_LAYOUT = r"""
         background: #344657;
         width: 100%;
         flex-shrink: 0;
-        margin: 2px 0;
+        margin: 0;
+    }
+
+    .spec-divider:last-child {
+        display: none;
     }
 
     .location-row {
@@ -629,6 +641,7 @@ HTML_LAYOUT = r"""
         min-width: 0;
         width: 100%;
         padding-top: 2px;
+        flex-shrink: 0;
     }
 
     .location-icon-box {
@@ -865,16 +878,20 @@ HTML_LAYOUT = r"""
 
         {% if specs or bairro or cidade_uf %}
             <div class="specs-card">
-                {% for spec in specs %}
-                    <div class="spec-row">
-                        <div class="spec-icon-box">{{ spec.svg | safe }}</div>
-                        <div class="spec-text-box">
-                            <span class="spec-label">{{ spec.label }}</span>
-                            <span class="spec-value">{{ spec.valor }}</span>
+                <div class="specs-list">
+                    {% for spec in specs %}
+                        <div class="spec-row">
+                            <div class="spec-icon-box">{{ spec.svg | safe }}</div>
+                            <div class="spec-text-box">
+                                <span class="spec-label">{{ spec.label }}</span>
+                                <span class="spec-value">{{ spec.valor }}</span>
+                            </div>
                         </div>
-                    </div>
-                    <div class="spec-divider"></div>
-                {% endfor %}
+                        {% if not loop.last %}
+                            <div class="spec-divider"></div>
+                        {% endif %}
+                    {% endfor %}
+                </div>
 
                 <div class="location-row">
                     <div class="location-icon-box">{{ svg_localizacao | safe }}</div>
@@ -1049,7 +1066,7 @@ def gerar_pdf(codigo_imovel):
 
     # -----------------------------------------------------
     # ESPECIFICAÇÕES FLEXÍVEIS
-    # Até três informações, conforme o tipo e os dados.
+    # Até quatro informações, conforme os dados disponíveis.
     # -----------------------------------------------------
 
     tipo_imovel = str(get_dado(dados, "TIPO", default="IMOVEL")).lower()
@@ -1079,15 +1096,14 @@ def gerar_pdf(codigo_imovel):
 
     condominio = get_dado(dados, "CONDOMINIO")
     if valor_preenchido(condominio):
-        # Se houver condomínio, ele ocupa uma das três posições.
-        # Mantém o limite do card para não comprometer o layout.
         specs.append({
             "label": "Condomínio",
             "valor": condominio,
             "svg": carregar_icone_local("condominio.svg", "#f4f1ea"),
         })
 
-    specs = specs[:3]
+    # Limite de quatro informações para manter o card equilibrado.
+    specs = specs[:4]
 
     # -----------------------------------------------------
     # CARACTERÍSTICAS
