@@ -1,1209 +1,854 @@
--- coding: utf-8 --
+# -*- coding: utf-8 -*-
 
-"""
-gerador_pdf.py
-
-Gera o dossiê/folha comercial do imóvel em memória (bytes).
-
-- Sem upload no Google Drive.
-- Sem interface.
-- Lê os dados diretamente da aba "Imoveis".
-- Lê as colunas disponíveis até ZZ.
-- Usa as fotos da pasta FOTOS SELECIONADAS.
-  """
-
-import base64
-import io
-import unicodedata
+import sys
+import os
 from pathlib import Path
+import importlib
+import streamlit as st
 
 from google.oauth2 import service_account
 from googleapiclient.discovery import build
-from googleapiclient.http import MediaIoBaseDownload
-from jinja2 import Template
-import weasyprint
 
-=========================================================
+import gerador_pdf
 
-CONFIGURAÇÃO
 
-=========================================================
+# =========================================================
+# RAIZ DO PROJETO
+# =========================================================
 
-SCRIPT_DIR = Path(file).resolve().parent
+raiz_projeto = os.path.abspath(
+    os.path.join(os.path.dirname(__file__), "..")
+)
 
-SCOPES = [
-"https://www.googleapis.com/auth/drive.readonly",
-"https://www.googleapis.com/auth/spreadsheets.readonly",
+if raiz_projeto not in sys.path:
+    sys.path.insert(0, raiz_projeto)
+
+
+# =========================================================
+# IMPORTAÇÃO DOS MÓDULOS
+# =========================================================
+
+erro_import_dossie = None
+erro_import_carrossel = None
+erro_import_capa_reels = None
+erro_import_capa_post = None
+
+try:
+    import gerador_dossie
+except Exception as e:
+    gerador_dossie = None
+    erro_import_dossie = str(e)
+
+try:
+    import gerador_carrossel
+except Exception as e:
+    gerador_carrossel = None
+    erro_import_carrossel = str(e)
+
+try:
+    import gerador_capa_reels
+except Exception as e:
+    gerador_capa_reels = None
+    erro_import_capa_reels = str(e)
+
+try:
+    import gerador_capa_post
+except Exception as e:
+    gerador_capa_post = None
+    erro_import_capa_post = str(e)
+
+try:
+    import tratador_nuvem
+except Exception:
+    tratador_nuvem = None
+
+
+# =========================================================
+# CONFIGURAÇÃO STREAMLIT
+# =========================================================
+
+st.set_page_config(
+    page_title="Carvalho Ferreira | Painel",
+    layout="wide"
+)
+
+
+# =========================================================
+# SENHA
+# =========================================================
+
+def verificar_senha():
+    if "autenticado" not in st.session_state:
+        st.session_state["autenticado"] = False
+
+    if st.session_state["autenticado"]:
+        return True
+
+    st.subheader("🔒 Acesso Restrito - Painel Carvalho Ferreira")
+
+    senha_digitada = st.text_input(
+        "Digite a senha de acesso:",
+        type="password"
+    )
+
+    if st.button("Entrar"):
+        if senha_digitada == st.secrets["passwords"]["senha_acesso"]:
+            st.session_state["autenticado"] = True
+            st.rerun()
+        else:
+            st.error("Senha incorreta. Tente novamente.")
+
+    return False
+
+
+if not verificar_senha():
+    st.stop()
+
+
+# =========================================================
+# CONFIGURAÇÕES GOOGLE
+# =========================================================
+
+SCOPES_SHEETS = [
+    "https://www.googleapis.com/auth/spreadsheets"
 ]
 
-ID_RAIZ = "1NaZ7kv_jHVCTlLV8vqxCzBwbTX5y3fR7"
-SPREADSHEET_ID = "1nVEpOZFYFKcq0MXtOwxn22nqxafmJBHnf6zhHQlyT8w"
+SPREADSHEET_ID = (
+    "1nVEpOZFYFKcq0MXtOwxn22nqxafmJBHnf6zhHQlyT8w"
+)
+
 NOME_ABA = "Imoveis"
 
-PASTA_MARCA = SCRIPT_DIR / "marca"
-PASTA_ICONES = PASTA_MARCA / "icones"
-PASTA_LOGO = PASTA_MARCA / "logo"
-PASTA_FONTES = PASTA_MARCA / "fontes"
+SCOPES_DRIVE = [
+    "https://www.googleapis.com/auth/drive",
+    "https://www.googleapis.com/auth/spreadsheets.readonly",
+]
 
-=========================================================
 
-GOOGLE
+# =========================================================
+# CONEXÃO SHEETS E DRIVE
+# =========================================================
 
-=========================================================
+@st.cache_resource
+def conectar_sheets():
+    creds_dict = dict(
+        st.secrets["google_credentials"]
+    )
+    creds = service_account.Credentials.from_service_account_info(
+        creds_dict,
+        scopes=SCOPES_SHEETS
+    )
+    return build("sheets", "v4", credentials=creds)
 
-def conectar_google():
-"""Autentica usando st.secrets['google_credentials']."""
-try:
-import streamlit as st
 
-creds_dict = dict(st.secrets["google_credentials"])  
-    creds = service_account.Credentials.from_service_account_info(  
-        creds_dict,  
-        scopes=SCOPES  
-    )  
+@st.cache_resource
+def conectar_drive():
+    try:
+        creds_dict = dict(
+            st.secrets["google_credentials"]
+        )
+        creds = service_account.Credentials.from_service_account_info(
+            creds_dict,
+            scopes=SCOPES_DRIVE
+        )
+        return build("drive", "v3", credentials=creds)
+    except Exception:
+        return None
 
-    drive = build("drive", "v3", credentials=creds)  
-    sheets = build("sheets", "v4", credentials=creds)  
-    return drive, sheets  
 
-except Exception as e:  
-    print(f"Erro ao autenticar no Google: {e}", flush=True)  
-    return None, None
-
-=========================================================
-
-NORMALIZAÇÃO E VALIDAÇÃO
-
-=========================================================
+# =========================================================
+# FUNÇÕES DE DADOS (SHEETS)
+# =========================================================
 
 def normalizar(texto):
-if texto is None:
-return ""
-
-texto = str(texto).strip()  
-if not texto:  
-    return ""  
-
-texto = unicodedata.normalize("NFD", texto)  
-texto = "".join(  
-    c for c in texto  
-    if unicodedata.category(c) != "Mn"  
-)  
-return " ".join(texto.upper().split())
-
-def valor_preenchido(valor):
-if valor is None:
-return False
-
-texto = str(valor).strip()  
-if not texto:  
-    return False  
-
-vazios = {  
-    "-", "—", "N/A", "NA",  
-    "NAO INFORMADO", "NAO INFORMADO."  
-}  
-return normalizar(texto) not in vazios
-
-def valor_positivo(valor):
-if not valor_preenchido(valor):
-return False
-
-texto = str(valor).strip().replace(",", ".")  
-try:  
-    return float(texto) > 0  
-except ValueError:  
-    return True
-
-=========================================================
-
-GOOGLE DRIVE
-
-=========================================================
-
-def buscar_id_por_nome(service, nome_item, id_pasta_pai):
-"""Procura uma pasta ou arquivo pelo nome exato."""
-if not service or not id_pasta_pai:
-return None
-
-query = (  
-    f"'{id_pasta_pai}' in parents "  
-    f"and name = '{nome_item}' "  
-    f"and trashed = false"  
-)  
-
-try:  
-    resultado = service.files().list(  
-        q=query,  
-        fields="files(id, name)",  
-        supportsAllDrives=True,  
-        includeItemsFromAllDrives=True,  
-    ).execute()  
-
-    arquivos = resultado.get("files", [])  
-    return arquivos[0]["id"] if arquivos else None  
-
-except Exception as e:  
-    print(f"Erro ao buscar '{nome_item}': {e}", flush=True)  
-    return None
-
-def buscar_pasta_imovel_por_codigo(service, codigo_imovel, id_pasta_imoveis):
-"""Localiza a pasta do imóvel aceitando nomes como CF007 - Apartamento."""
-if not service or not id_pasta_imoveis:
-return None
-
-codigo = normalizar(codigo_imovel)  
-query = (  
-    f"'{id_pasta_imoveis}' in parents "  
-    "and mimeType = 'application/vnd.google-apps.folder' "  
-    "and trashed = false"  
-)  
-
-try:  
-    resultado = service.files().list(  
-        q=query,  
-        fields="files(id, name)",  
-        supportsAllDrives=True,  
-        includeItemsFromAllDrives=True,  
-        pageSize=1000,  
-    ).execute()  
-
-    arquivos = resultado.get("files", [])  
-
-    for arquivo in arquivos:  
-        nome = normalizar(arquivo.get("name", ""))  
-        if nome == codigo:  
-            return arquivo["id"]  
-
-    for arquivo in arquivos:  
-        nome = normalizar(arquivo.get("name", ""))  
-        if (  
-            nome.startswith(codigo + " ")  
-            or nome.startswith(codigo + "-")  
-            or nome.startswith(codigo + "_")  
-        ):  
-            return arquivo["id"]  
-
-    for arquivo in arquivos:  
-        if codigo in normalizar(arquivo.get("name", "")):  
-            return arquivo["id"]  
-
-    return None  
-
-except Exception as e:  
-    print(  
-        f"Erro ao buscar pasta do imóvel '{codigo_imovel}': {e}",  
-        flush=True  
-    )  
-    return None
-
-def obter_id_pasta_imovel(service, codigo_imovel):
-"""Localiza PORTFOLIO/IMOVEIS/CFxxx."""
-id_portfolio = buscar_id_por_nome(service, "PORTFOLIO", ID_RAIZ)
-if not id_portfolio:
-print("Pasta PORTFOLIO não encontrada.", flush=True)
-return None
-
-id_imoveis = buscar_id_por_nome(service, "IMOVEIS", id_portfolio)  
-if not id_imoveis:  
-    print("Pasta IMOVEIS não encontrada.", flush=True)  
-    return None  
-
-id_imovel = buscar_pasta_imovel_por_codigo(  
-    service, codigo_imovel, id_imoveis  
-)  
-if not id_imovel:  
-    print(  
-        f"Pasta do imóvel '{codigo_imovel}' não encontrada.",  
-        flush=True  
-    )  
-    return None  
-
-return id_imovel
-
-def baixar_bytes(service, id_arquivo):
-"""Baixa um arquivo do Drive diretamente para a memória."""
-try:
-request = service.files().get_media(fileId=id_arquivo)
-memoria = io.BytesIO()
-downloader = MediaIoBaseDownload(memoria, request)
-
-concluido = False  
-    while not concluido:  
-        _, concluido = downloader.next_chunk()  
-
-    return memoria.getvalue()  
-
-except Exception as e:  
-    print(f"Erro ao baixar arquivo {id_arquivo}: {e}", flush=True)  
-    return None
-
-=========================================================
-
-ASSETS LOCAIS
-
-=========================================================
-
-def bytes_para_data_uri(data, mime_type):
-if not data:
-return ""
-
-b64 = base64.b64encode(data).decode("ascii")  
-return f"data:{mime_type};base64,{b64}"
-
-def carregar_icone_local(nome_arquivo, cor=None):
-caminho = PASTA_ICONES / nome_arquivo
-if not caminho.exists():
-return ""
-
-try:  
-    svg = caminho.read_text(encoding="utf-8")  
-except Exception:  
-    return ""  
-
-if cor:  
-    for antigo in ("currentColor", "#000000", "#000", "black"):  
-        svg = svg.replace(antigo, cor)  
-
-return svg
-
-def buscar_logo_local():
-if not PASTA_LOGO.exists():
-return None
-
-extensoes = {".png", ".jpg", ".jpeg", ".svg", ".webp"}  
-arquivos = [  
-    p for p in PASTA_LOGO.iterdir()  
-    if p.is_file() and p.suffix.lower() in extensoes  
-]  
-
-if not arquivos:  
-    return None  
-
-arquivo = sorted(arquivos, key=lambda p: p.name.lower())[0]  
-return arquivo.as_uri()
-
-def fonte_local(subpasta, nome_arquivo):
-caminho = PASTA_FONTES / subpasta / nome_arquivo
-if caminho.exists():
-return caminho.as_uri()
-
-if PASTA_FONTES.exists():  
-    for encontrado in PASTA_FONTES.rglob(nome_arquivo):  
-        if encontrado.is_file():  
-            return encontrado.as_uri()  
-
-return ""
-
-=========================================================
-
-GOOGLE SHEETS
-
-=========================================================
-
-def ler_dados_sheets(sheets, codigo_imovel):
-"""Lê as colunas da aba Imoveis e localiza o imóvel pelo cabeçalho CODIGO."""
-try:
-resultado = sheets.spreadsheets().values().get(
-spreadsheetId=SPREADSHEET_ID,
-range=f"'{NOME_ABA}'!A:ZZ",
-).execute()
-
-rows = resultado.get("values", [])  
-    if not rows:  
-        return {}  
-
-    cabecalho = [normalizar(item) for item in rows[0]]  
-
-    try:  
-        indice_codigo = cabecalho.index("CODIGO")  
-    except ValueError:  
-        print("Coluna CODIGO não encontrada na planilha.", flush=True)  
-        return {}  
-
-    codigo_busca = normalizar(codigo_imovel)  
-
-    for row in rows[1:]:  
-        linha = list(row)  
-        while len(linha) < len(cabecalho):  
-            linha.append("")  
-
-        if normalizar(linha[indice_codigo]) != codigo_busca:  
-            continue  
-
-        return {  
-            nome: linha[i]  
-            for i, nome in enumerate(cabecalho)  
-            if nome  
-        }  
-
-    return {}  
-
-except Exception as e:  
-    print(f"Erro ao ler Google Sheets: {e}", flush=True)  
-    return {}
-
-def get_dado(dados, *chaves, default=""):
-"""Retorna o primeiro valor preenchido entre os nomes informados."""
-if not dados:
-return default
-
-for chave in chaves:  
-    valor = dados.get(normalizar(chave), "")  
-    if valor_preenchido(valor):  
-        return valor  
-
-return default
-
-=========================================================
-
-HTML E CSS
-
-=========================================================
-
-HTML_LAYOUT = r"""
-
-<!DOCTYPE html>  <html lang="pt-BR">  
-<head>  
-<meta charset="UTF-8">  <style>  
-    @font-face {  
-        font-family: 'Cormorant Garamond';  
-        src: url('{{ fonte_cormorant_medium }}');  
-        font-weight: 500;  
-    }  
-  
-    @font-face {  
-        font-family: 'Cormorant Garamond';  
-        src: url('{{ fonte_cormorant_semibold }}');  
-        font-weight: 600;  
-    }  
-  
-    @font-face {  
-        font-family: 'Manrope';  
-        src: url('{{ fonte_manrope_regular }}');  
-        font-weight: 400;  
-    }  
-  
-    @font-face {  
-        font-family: 'Manrope';  
-        src: url('{{ fonte_manrope_medium }}');  
-        font-weight: 500;  
-    }  
-  
-    @font-face {  
-        font-family: 'Manrope';  
-        src: url('{{ fonte_manrope_semibold }}');  
-        font-weight: 600;  
-    }  
-  
-    @page {  
-        size: A4;  
-        margin: 0;  
-    }  
-  
-    * {  
-        box-sizing: border-box;  
-    }  
-  
-    body {  
-        margin: 0;  
-        padding: 0;  
-        font-family: 'Manrope', sans-serif;  
-        background: #f4f1ea;  
-        color: #1a1a1a;  
-    }  
-  
-    .page {  
-        width: 210mm;  
-        height: 297mm;  
-        position: relative;  
-        overflow: hidden;  
-        background: #f4f1ea;  
-    }  
-  
-    .sidebar-bg {  
-        position: absolute;  
-        top: 0;  
-        left: 0;  
-        width: 37%;  
-        height: 100%;  
-        background: #06192a;  
-        z-index: 1;  
-    }  
-  
-    .photo-bg {  
-        position: absolute;  
-        top: 0;  
-        right: 0;  
-        width: 64%;  
-        height: 62%;  
-        overflow: hidden;  
-        z-index: 1;  
-    }  
-  
-    .photo-bg img {  
-        width: 100%;  
-        height: 100%;  
-        object-fit: cover;  
-        display: block;  
-    }  
-  
-    .sidebar-content {  
-        position: absolute;  
-        top: 0;  
-        left: 0;  
-        width: 36%;  
-        height: 55%;  
-        padding: 48px 24px 18px;  
-        z-index: 2;  
-        overflow: hidden;  
-    }  
-  
-    .logo-container {  
-        width: 100%;  
-        text-align: center;  
-        margin-bottom: 30px;  
-    }  
-  
-    .logo-img {  
-        max-width: 151.8px;  
-        max-height: 79.2px;  
-        object-fit: contain;  
-        display: block;  
-        margin: 0 auto 14px;  
-    }  
-  
-    .logo-symbol {  
-        font-size: 48pt;  
-        font-weight: 300;  
-        color: #e2e8f0;  
-        letter-spacing: -2px;  
-        margin-bottom: 2px;  
-    }  
-  
-    .logo-title {  
-        font-family: 'Cormorant Garamond', serif;  
-        font-size: 25.5pt;  
-        letter-spacing: 2.8px;  
-        font-weight: 500;  
-        line-height: 1.18;  
-        color: #F7F5F0;  
-        text-transform: uppercase;  
-    }  
-  
-    .logo-divider {  
-        width: 45px;  
-        height: 1px;  
-        background: #C9AB81;  
-        margin: 8px auto 7px;  
-    }  
-  
-    .logo-subtitle {  
-        font-size: 11pt;  
-        letter-spacing: 1.8px;  
-        color: #94a3b8;  
-        margin-top: 6px;  
-        text-transform: uppercase;  
-    }  
-  
-    .header-info {  
-        width: 100%;  
-        margin-top: 4px;  
-    }  
-  
-    .tipo-imovel {  
-        font-family: 'Cormorant Garamond', serif;  
-        width: 100%;  
-        font-size: 28pt;  
-        font-weight: 500;  
-        letter-spacing: 1.3px;  
-        color: #F7F5F0;  
-        margin: 0;  
-        margin-top: 100px;  
-        line-height: 1;  
-    }  
-  
-    .destaque-imovel {  
-        font-family: 'Cormorant Garamond', serif;  
-        width: 100%;  
-        font-size: 48pt;  
-        font-weight: 600;  
-        letter-spacing: 1.1px;  
-        text-align: center;  
-        margin: 0;  
-        color: #C9AB81;  
-        line-height: 1;  
-        overflow-wrap: anywhere;  
-    }  
-  
-    .nome-imovel {  
-        width: 100%;  
-        font-size: 14pt;  
-        color: #F7F5F0;  
-        font-weight: 300;  
-        margin-top: 8px;  
-        letter-spacing: 0.8px;  
-        overflow-wrap: anywhere;  
-    }  
-  
-    /* Card principal: três dados variáveis e localização fixa. */  
-    .specs-card {  
-        position: absolute;  
-        top: 56.5%;  
-        left: 5.5%;  
-        width: 33.5%;  
-        height: 28%;  
-        background: #06192a;  
-        border: 1px solid #C9AB81;  
-        border-radius: 2px;  
-        padding: 17px 16px 15px;  
-        color: #F7F5F0;  
-        box-shadow: 0 5px 16px rgba(0, 0, 0, 0.20);  
-        z-index: 10;  
-        display: flex;  
-        flex-direction: column;  
-        justify-content: space-between;  
-    }  
-  
-    .spec-row {  
-        display: flex;  
-        align-items: center;  
-        min-width: 0;  
-        width: 100%;  
-        min-height: 34px;  
-    }  
-  
-    .spec-icon-box {  
-        width: 27px;  
-        height: 27px;  
-        margin-right: 10px;  
-        flex-shrink: 0;  
-        display: flex;  
-        align-items: center;  
-        justify-content: center;  
-    }  
-  
-    .spec-icon-box svg {  
-        width: 24px !important;  
-        height: 24px !important;  
-    }  
-  
-    .spec-text-box {  
-        min-width: 0;  
-        display: flex;  
-        flex-direction: column;  
-    }  
-  
-    .spec-label {  
-        font-size: 10.2pt;  
-        letter-spacing: 0.8px;  
-        color: #94a3b8;  
-        text-transform: uppercase;  
-        font-weight: 500;  
-        line-height: 1.15;  
-    }  
-  
-    .spec-value {  
-        font-size: 12.5pt;  
-        font-weight: 400;  
-        margin-top: 3px;  
-        color: #ffffff;  
-        letter-spacing: 0.2px;  
-        line-height: 1.12;  
-        overflow-wrap: anywhere;  
-    }  
-  
-    .spec-divider {  
-        height: 1px;  
-        background: #344657;  
-        width: 100%;  
-        flex-shrink: 0;  
-        margin: 2px 0;  
-    }  
-  
-    .location-row {  
-        display: flex;  
-        align-items: center;  
-        min-width: 0;  
-        width: 100%;  
-        padding-top: 2px;  
-    }  
-  
-    .location-icon-box {  
-        width: 29px;  
-        height: 29px;  
-        margin-right: 10px;  
-        flex-shrink: 0;  
-    }  
-  
-    .location-icon-box svg {  
-        width: 100%;  
-        height: 100%;  
-    }  
-  
-    .location-text {  
-        min-width: 0;  
-        display: flex;  
-        flex-direction: column;  
-        line-height: 1.25;  
-    }  
-  
-    .location-label {  
-        font-size: 10.2pt;  
-        letter-spacing: 0.8px;  
-        color: #94a3b8;  
-        text-transform: uppercase;  
-        font-weight: 500;  
-        margin-bottom: 3px;  
-    }  
-  
-    .location-neighborhood {  
-        color: #F7F5F0;  
-        font-size: 10.2pt;  
-        font-weight: 600;  
-        overflow-wrap: anywhere;  
-    }  
-  
-    .location-city {  
-        color: #cbd5e1;  
-        font-size: 9.2pt;  
-        margin-top: 2px;  
-        overflow-wrap: anywhere;  
-    }  
-  
-    /* Preço abaixo do card, na área clara. */  
-    .valor-imovel {  
-        position: absolute;  
-        top: 90%;  
-        left: 2.5%;  
-        width: 33.5%;  
-        min-height: 28px;  
-        z-index: 11;  
-        color: #ffffff;  
-        font-size: 19pt;  
-        font-weight: 600;  
-        letter-spacing: 0.2px;  
-        text-align: center;  
-        line-height: 1.15;  
-        overflow-wrap: anywhere;  
-    }  
-  
-    .details-area {  
-        position: absolute;  
-        top: 62%;  
-        right: 0;  
-        width: 62%;  
-        height: 31%;  
-        padding: 20px 40px 10px 45px;  
-        z-index: 2;  
-        display: flex;  
-        flex-direction: column;  
-        justify-content: space-between;  
-    }  
-  
-    .description-wrapper {  
-        border-left: 2px solid #06192a;  
-        padding-left: 16px;  
-        margin-top: 5px;  
-    }  
-  
-    .diferencial-destaque {  
-        font-size: 12.5pt;  
-        font-weight: 600;  
-        color: #06192a;  
-        letter-spacing: 1.1px;  
-        text-transform: uppercase;  
-        margin-bottom: 10px;  
-        display: block;  
-        line-height: 1.25;  
-    }  
-  
-    .description {  
-        font-size: 11pt;  
-        line-height: 1.45;  
-        color: #2d3748;  
-        font-weight: 400;  
-    }  
-  
-    .features-grid {  
-        width: 100%;  
-        display: flex;  
-        justify-content: space-between;  
-        align-items: flex-start;  
-        padding: 5px 6px 0;  
-    }  
-  
-    .feature-item {  
-        flex: 1;  
-        min-width: 0;  
-        text-align: center;  
-        display: flex;  
-        flex-direction: column;  
-        align-items: center;  
-    }  
-  
-    .feature-icon-box {  
-        width: 38px;  
-        height: 45px;  
-        margin-bottom: 7px;  
-        flex-shrink: 0;  
-    }  
-  
-    .feature-icon-box svg {  
-        width: 100%;  
-        height: 100%;  
-    }  
-  
-    .feature-value {  
-        font-size: 14pt;  
-        font-weight: bold;  
-        color: #06192a;  
-        line-height: 1;  
-        min-height: 14pt;  
-    }  
-  
-    .feature-label {  
-        font-size: 9pt;  
-        letter-spacing: 0.8px;  
-        color: #94a3b8;  
-        margin-top: 5px;  
-        text-transform: uppercase;  
-        font-weight: 700;  
-        line-height: 1.15;  
-    }  
-  
-    .footer-line {  
-        position: absolute;  
-        bottom: 45px;  
-        left: 5%;  
-        width: 90%;  
-        border-top: 1px solid #94a3b8;  
-        z-index: 2;  
-    }  
-  
-    .footer-content {  
-        position: absolute;  
-        bottom: 15px;  
-        left: 5%;  
-        width: 90%;  
-        display: flex;  
-        justify-content: space-between;  
-        align-items: flex-end;  
-        font-size: 8pt;  
-        color: #94a3b8;  
-        letter-spacing: 0.5px;  
-        z-index: 2;  
-    }  
-  
-    .footer-brand {  
-        font-weight: bold;  
-        color: #06192a;  
-        font-size: 11pt;  
-        letter-spacing: 1px;  
-    }  
-  
-    .page-break {  
-        page-break-before: always;  
-        height: 297mm;  
-        width: 210mm;  
-        box-sizing: border-box;  
-        padding: 20mm;  
-        background: #f4f1ea;  
-        display: flex;  
-        flex-direction: column;  
-        justify-content: space-between;  
-    }  
-  
-    .full-photo {  
-        width: 100%;  
-        height: 230mm;  
-        object-fit: contain;  
-        display: block;  
-    }  
-  
-    .page-footer {  
-        border-top: 1px solid #06192a;  
-        padding-top: 12px;  
-        display: flex;  
-        justify-content: space-between;  
-        font-size: 11pt;  
-        font-weight: bold;  
-        color: #06192a;  
-    }  
-</style>  </head>  <body>  
-    <div class="page">  
-        <div class="sidebar-bg"></div>  <div class="photo-bg">  
-        <img src="{{ foto_capa }}" alt="Capa">  
-    </div>  
-
-    <div class="sidebar-content">  
-        <div class="logo-container">  
-            {% if logo_uri %}  
-                <img class="logo-img" src="{{ logo_uri }}" alt="Carvalho Ferreira">  
-            {% else %}  
-                <div class="logo-symbol">| •</div>  
-            {% endif %}  
-
-            <div class="logo-title">CARVALHO<br>FERREIRA</div>  
-            <div class="logo-divider"></div>  
-            <div class="logo-subtitle">CONSULTORIA IMOBILIARIA</div>  
-        </div>  
-
-        <div class="header-info">  
-            <h1 class="tipo-imovel">{{ titulo_1 }}</h1>  
-            <h1 class="destaque-imovel">{{ titulo_2 }}</h1>  
-            <div class="nome-imovel">{{ titulo_3 }}</div>  
-        </div>  
-    </div>  
-
-    {% if specs or bairro or cidade_uf %}  
-        <div class="specs-card">  
-            {% for spec in specs %}  
-                <div class="spec-row">  
-                    <div class="spec-icon-box">{{ spec.svg | safe }}</div>  
-                    <div class="spec-text-box">  
-                        <span class="spec-label">{{ spec.label }}</span>  
-                        <span class="spec-value">{{ spec.valor }}</span>  
-                    </div>  
-                </div>  
-                <div class="spec-divider"></div>  
-            {% endfor %}  
-
-            <div class="location-row">  
-                <div class="location-icon-box">{{ svg_localizacao | safe }}</div>  
-                <div class="location-text">  
-                    <span class="location-label">Localização</span>  
-                    {% if bairro %}  
-                        <span class="location-neighborhood">{{ bairro }}</span>  
-                    {% endif %}  
-                    {% if cidade_uf %}  
-                        <span class="location-city">{{ cidade_uf }}</span>  
-                    {% endif %}  
-                </div>  
-            </div>  
-        </div>  
-    {% endif %}  
-
-    {% if valor %}  
-        <div class="valor-imovel">{{ valor }}</div>  
-    {% endif %}  
-
-    <div class="details-area">  
-        <div class="description-wrapper">  
-            {% if observacao %}  
-                <span class="diferencial-destaque">  
-                    DESTAQUES: {{ observacao }}  
-                </span>  
-            {% endif %}  
-
-            {% if descricao %}  
-                <div class="description">{{ descricao }}</div>  
-            {% endif %}  
-        </div>  
-
-        {% if features %}  
-            <div class="features-grid">  
-                {% for feature in features %}  
-                    <div class="feature-item">  
-                        <div class="feature-icon-box">{{ feature.svg | safe }}</div>  
-                        <div class="feature-value">{{ feature.valor }}</div>  
-                        <div class="feature-label">{{ feature.label }}</div>  
-                    </div>  
-                {% endfor %}  
-            </div>  
-        {% endif %}  
-    </div>  
-
-    <div class="footer-line"></div>  
-
-    <div class="footer-content">  
-        <div>  
-            <div style="font-size:10.5pt;color:#F7F5F0;margin-top:2px;">  
-                CARVALHO FERREIRA  
-            </div>  
-        </div>  
-
-        <div style="text-align:right;">  
-            <div style="font-weight:bold;color:#06192a;">  
-                CONSULTORIA IMOBILIARIA  
-            </div>  
-        </div>  
-    </div>  
-</div>  
-
-{% for foto in fotos_galeria %}  
-    <div class="page-break">  
-        <img class="full-photo" src="{{ foto }}" alt="Foto">  
-        <div class="page-footer">  
-            <div>CARVALHO FERREIRA</div>  
-            <div>CONSULTORIA IMOBILIARIA</div>  
-        </div>  
-    </div>  
-{% endfor %}
-
-</body>  
-</html>  
-"""  =========================================================
-
-GERAÇÃO DO PDF
-
-=========================================================
-
-def gerar_pdf(codigo_imovel):
-"""Retorna os bytes do PDF sem gravar no Google Drive."""
-drive, sheets = conectar_google()
-if not drive or not sheets:
-return None
-
-codigo_imovel = str(codigo_imovel).strip().upper()  
-if not codigo_imovel:  
-    return None  
-
-# -----------------------------------------------------  
-# DADOS DA PLANILHA  
-# -----------------------------------------------------  
-
-dados = ler_dados_sheets(sheets, codigo_imovel)  
-if not dados:  
-    print(  
-        f"Imóvel '{codigo_imovel}' não encontrado no Sheets.",  
-        flush=True  
-    )  
-    return None  
-
-# -----------------------------------------------------  
-# PASTA DO IMÓVEL  
-# -----------------------------------------------------  
-
-id_pasta_imovel = obter_id_pasta_imovel(drive, codigo_imovel)  
-if not id_pasta_imovel:  
-    return None  
-
-id_pasta_fotos = buscar_id_por_nome(  
-    drive, "FOTOS SELECIONADAS", id_pasta_imovel  
-)  
-if not id_pasta_fotos:  
-    print("Pasta FOTOS SELECIONADAS não encontrada.", flush=True)  
-    return None  
-
-# -----------------------------------------------------  
-# FOTOS  
-# -----------------------------------------------------  
-
-try:  
-    arquivos_fotos = []  
-    page_token = None  
-
-    while True:  
-        resposta = drive.files().list(  
-            q=f"'{id_pasta_fotos}' in parents and trashed = false",  
-            fields="nextPageToken, files(id, name, mimeType)",  
-            orderBy="name",  
-            pageSize=1000,  
-            pageToken=page_token,  
-            supportsAllDrives=True,  
-            includeItemsFromAllDrives=True,  
-        ).execute()  
-
-        arquivos_fotos.extend(resposta.get("files", []))  
-        page_token = resposta.get("nextPageToken")  
-
-        if not page_token:  
-            break  
-
-    fotos = []  
-
-    for arquivo in sorted(  
-        arquivos_fotos,  
-        key=lambda x: x.get("name", "").lower()  
-    ):  
-        mime_type = arquivo.get("mimeType", "")  
-        if not mime_type.startswith("image/"):  
-            continue  
-
-        data = baixar_bytes(drive, arquivo["id"])  
-        if not data:  
-            continue  
-
-        data_uri = bytes_para_data_uri(data, mime_type)  
-        if data_uri:  
-            fotos.append(data_uri)  
-
-except Exception as e:  
-    print(f"Erro ao listar/baixar fotos: {e}", flush=True)  
-    return None  
-
-if not fotos:  
-    print("Nenhuma foto válida encontrada.", flush=True)  
-    return None  
-
-foto_capa = fotos[0]  
-fotos_galeria = fotos[1:] if len(fotos) > 1 else []  
-
-# -----------------------------------------------------  
-# ESPECIFICAÇÕES FLEXÍVEIS  
-# Até três informações, conforme o tipo e os dados.  
-# -----------------------------------------------------  
-
-tipo_imovel = str(get_dado(dados, "TIPO", default="IMOVEL")).lower()  
-
-if "apartamento" in tipo_imovel:  
-    campos_specs = [  
-        ("Área Útil", get_dado(dados, "AREA UTIL"), "area.svg"),  
-        ("Andar", get_dado(dados, "ANDAR"), "andar.svg"),  
-        ("IPTU", get_dado(dados, "IPTU"), "iptu.svg"),  
-    ]  
-else:  
-    campos_specs = [  
-        ("Área Útil", get_dado(dados, "AREA UTIL"), "area.svg"),  
-        ("Área do Terreno", get_dado(dados, "AREA TOTAL"), "terreno.svg"),  
-        ("IPTU", get_dado(dados, "IPTU"), "iptu.svg"),  
-    ]  
-
-specs = []  
-
-for label, valor, icone in campos_specs:  
-    if valor_preenchido(valor):  
-        specs.append({  
-            "label": label,  
-            "valor": valor,  
-            "svg": carregar_icone_local(icone, "#f4f1ea"),  
-        })  
-
-condominio = get_dado(dados, "CONDOMINIO")  
-if valor_preenchido(condominio):  
-    # Se houver condomínio, ele ocupa uma das três posições.  
-    # Mantém o limite do card para não comprometer o layout.  
-    specs.append({  
-        "label": "Condomínio",  
-        "valor": condominio,  
-        "svg": carregar_icone_local("condominio.svg", "#f4f1ea"),  
-    })  
-
-specs = specs[:3]  
-
-# -----------------------------------------------------  
-# CARACTERÍSTICAS  
-# -----------------------------------------------------  
-
-dormitorios = get_dado(dados, "DORMITORIOS")  
-suites = get_dado(dados, "SUITES")  
-banheiros = get_dado(dados, "BANHEIRO", "BANHEIROS")  
-vagas = get_dado(dados, "VAGAS")  
-
-features = []  
-
-caracteristicas = [  
-    (dormitorios, "Dormitórios", "dormitorios.svg"),  
-    (suites, "Suítes", "suites.svg"),  
-    (banheiros, "Banheiros", "banheiros.svg"),  
-    (vagas, "Vagas", "vagas.svg"),  
-]  
-
-for valor, label, icone in caracteristicas:  
-    if valor_positivo(valor):  
-        features.append({  
-            "valor": valor,  
-            "label": label,  
-            "svg": carregar_icone_local(icone, "#06192a"),  
-        })  
-
-# -----------------------------------------------------  
-# LOCALIZAÇÃO  
-# -----------------------------------------------------  
-
-bairro = get_dado(dados, "BAIRRO")  
-cidade = get_dado(dados, "CIDADE")  
-uf = get_dado(dados, "UF", "ESTADO")  
-
-if valor_preenchido(uf):  
-    cidade_uf = (  
-        f"{cidade} / {uf}"  
-        if valor_preenchido(cidade)  
-        else str(uf)  
-    )  
-else:  
-    cidade_uf = cidade  
-
-# -----------------------------------------------------  
-# CAMPOS DE PUBLICAÇÃO  
-# Mantidos disponíveis sem interferir no layout.  
-# -----------------------------------------------------  
-
-publicar_portal = get_dado(dados, "PUBLICAR NO PORTAL")  
-destaque_portal = get_dado(dados, "DESTAQUE")  
-_ = publicar_portal, destaque_portal  
-
-# -----------------------------------------------------  
-# RENDERIZAÇÃO HTML  
-# -----------------------------------------------------  
-
-html_rendered = Template(HTML_LAYOUT).render(  
-    foto_capa=foto_capa,  
-    fotos_galeria=fotos_galeria,  
-
-    logo_uri=buscar_logo_local(),  
-
-    fonte_cormorant_medium=fonte_local(  
-        "CORMORANT GARAMOND",  
-        "CormorantGaramond-Medium.ttf"  
-    ),  
-    fonte_cormorant_semibold=fonte_local(  
-        "CORMORANT GARAMOND",  
-        "CormorantGaramond-SemiBold.ttf"  
-    ),  
-    fonte_manrope_regular=fonte_local(  
-        "MANROPE",  
-        "Manrope-Regular.ttf"  
-    ),  
-    fonte_manrope_medium=fonte_local(  
-        "MANROPE",  
-        "Manrope-Medium.ttf"  
-    ),  
-    fonte_manrope_semibold=fonte_local(  
-        "MANROPE",  
-        "Manrope-SemiBold.ttf"  
-    ),  
-
-    svg_localizacao=carregar_icone_local(  
-        "localizacao.svg",  
-        "#f4f1ea"  
-    ),  
-
-    specs=specs,  
-    features=features,  
-
-    titulo_1=get_dado(dados, "TITULO 1"),  
-    titulo_2=get_dado(dados, "TITULO 2"),  
-    titulo_3=get_dado(dados, "TITULO 3"),  
-
-    valor=get_dado(dados, "VALOR"),  
-
-    bairro=bairro,  
-    cidade_uf=cidade_uf,  
-
-    observacao=get_dado(dados, "OBS EXTRAS"),  
-    descricao=get_dado(dados, "DESCRICAO"),  
-)  
-
-# -----------------------------------------------------  
-# GERAÇÃO DO PDF EM MEMÓRIA  
-# -----------------------------------------------------  
-
-pdf_buffer = io.BytesIO()  
-
-weasyprint.HTML(  
-    string=html_rendered,  
-    base_url=str(SCRIPT_DIR)  
-).write_pdf(pdf_buffer)  
-
-pdf_bytes = pdf_buffer.getvalue()  
-
-if len(pdf_bytes) < 10000:  
-    print(  
-        "PDF gerado parece vazio ou incompleto.",  
-        flush=True  
-    )  
-    return None  
-
-return pdf_bytes
+    if not texto:
+        return ""
+    return " ".join(str(texto).strip().upper().split())
+
+
+def buscar_imovel(codigo):
+    try:
+        service = conectar_sheets()
+        result = (
+            service.spreadsheets()
+            .values()
+            .get(
+                spreadsheetId=SPREADSHEET_ID,
+                range=f"'{NOME_ABA}'!A:ZZ"
+            )
+            .execute()
+        )
+
+        rows = result.get("values", [])
+        if not rows:
+            return None
+
+        cabecalho = [normalizar(h) for h in rows[0]]
+        codigo_busca = normalizar(codigo)
+
+        for row in rows[1:]:
+            if not row:
+                continue
+
+            while len(row) < len(cabecalho):
+                row.append("")
+
+            if normalizar(row[0]) == codigo_busca:
+                return {
+                    cabecalho[i]: row[i]
+                    for i in range(len(cabecalho))
+                }
+
+        return None
+
+    except Exception as e:
+        st.error(f"Erro ao conectar na planilha: {e}")
+        return None
+
+
+def numero_para_coluna(numero):
+    coluna = ""
+    while numero > 0:
+        numero, resto = divmod(numero - 1, 26)
+        coluna = chr(65 + resto) + coluna
+    return coluna
+
+
+def salvar_dados(codigo, novos_dados):
+    try:
+        service = conectar_sheets()
+        result = (
+            service.spreadsheets()
+            .values()
+            .get(
+                spreadsheetId=SPREADSHEET_ID,
+                range=f"'{NOME_ABA}'!A:ZZ"
+            )
+            .execute()
+        )
+
+        rows = result.get("values", [])
+        if not rows:
+            return False
+
+        cabecalho_normalizado = [normalizar(h) for h in rows[0]]
+        codigo_normalizado = normalizar(codigo)
+
+        linha_encontrada = None
+        for indice, row in enumerate(rows[1:], start=2):
+            if not row:
+                continue
+            if normalizar(row[0]) == codigo_normalizado:
+                linha_encontrada = indice
+                break
+
+        if linha_encontrada is None:
+            return False
+
+        dados_por_coluna = {}
+        for chave, valor in novos_dados.items():
+            chave_normalizada = normalizar(chave)
+            if chave_normalizada in cabecalho_normalizado:
+                indice = cabecalho_normalizado.index(chave_normalizada)
+                dados_por_coluna[indice] = "" if valor is None else str(valor)
+
+        if not dados_por_coluna:
+            return False
+
+        data = [
+            {
+                "range": f"'{NOME_ABA}'!{numero_para_coluna(indice + 1)}{linha_encontrada}",
+                "values": [[valor]],
+            }
+            for indice, valor in dados_por_coluna.items()
+        ]
+
+        service.spreadsheets().values().batchUpdate(
+            spreadsheetId=SPREADSHEET_ID,
+            body={
+                "valueInputOption": "RAW",
+                "data": data,
+            }
+        ).execute()
+
+        return True
+
+    except Exception as e:
+        st.error(f"Erro ao salvar na planilha: {e}")
+        return False
+
+
+def obter_valor(dados_imovel, chave):
+    if not dados_imovel:
+        return ""
+    valor = dados_imovel.get(normalizar(chave), "")
+    return "" if valor is None else str(valor)
+
+
+def carregar_dados_na_interface(dados):
+    campos = {
+        "f_codigo": "CODIGO",
+        "f_tipo": "TIPO",
+        "f_cidade": "CIDADE",
+        "f_bairro": "BAIRRO",
+        "f_endereco": "ENDERECO",
+        "f_proprietario": "PROPRIETARIO",
+        "f_contato": "CONTATO",
+        "f_status": "STATUS",
+        "f_exclus": "EXCLUS",
+        "f_data": "DATA",
+        "f_valor": "VALOR",
+        "f_area_util": "AREA UTIL",
+        "f_area_total": "AREA TOTAL",
+        "f_andar": "ANDAR",
+        "f_iptu": "IPTU",
+        "f_condominio": "CONDOMINIO",
+        "f_dormitorios": "DORMITORIOS",
+        "f_banheiros": "BANHEIROS",
+        "f_suites": "SUITES",
+        "f_vagas": "VAGAS",
+        "f_titulo1": "TITULO 1",
+        "f_titulo2": "TITULO 2",
+        "f_titulo3": "TITULO 3",
+        "f_descricao": "DESCRICAO",
+        "f_obs": "OBS EXTRAS",
+        "f_publicar_portal": "PUBLICAR NO PORTAL",
+        "f_destaque": "DESTAQUE",
+    }
+
+    for campo, chave in campos.items():
+        st.session_state[campo] = obter_valor(dados, chave)
+
+
+# =========================================================
+# GERADORES E TRATAMENTO DE FOTOS
+# =========================================================
+
+def executar_gerador_pdf(codigo_imovel):
+    try:
+        importlib.reload(gerador_pdf)
+        pdf_bytes = gerador_pdf.gerar_pdf(codigo_imovel)
+        if pdf_bytes and isinstance(pdf_bytes, (bytes, bytearray)) and len(pdf_bytes) > 10000:
+            return True, pdf_bytes
+        return False, "Falha ao gerar o PDF."
+    except Exception as e:
+        return False, f"Erro ao gerar PDF: {e}"
+
+
+def executar_gerador_dossie(codigo_imovel, dados_imovel):
+    if gerador_dossie is None:
+        detalhe = f" ({erro_import_dossie})" if erro_import_dossie else ""
+        return False, None, {"mensagem": f"Módulo gerador_dossie não pôde ser carregado{detalhe}."}
+
+    try:
+        importlib.reload(gerador_dossie)
+        pdf_bytes, resultado = gerador_dossie.gerar_dossie_bytes(
+            codigo_imovel=codigo_imovel,
+            dados_imovel=dados_imovel
+        )
+        if pdf_bytes and isinstance(pdf_bytes, (bytes, bytearray)) and len(pdf_bytes) > 100:
+            return True, pdf_bytes, resultado
+
+        return False, None, (
+            resultado if isinstance(resultado, dict) else {"mensagem": "Falha ao gerar o Dossiê."}
+        )
+    except Exception as e:
+        return False, None, {"mensagem": f"Erro ao gerar Dossiê Documental: {e}"}
+
+
+def _executar_modulo_zip(modulo, erro_import, nome_funcao, codigo_imovel, rotulo_erro):
+    if modulo is None:
+        detalhe = f" ({erro_import})" if erro_import else ""
+        return False, f"Módulo não encontrado{detalhe}."
+
+    try:
+        importlib.reload(modulo)
+        func = getattr(modulo, nome_funcao)
+        resultado = func(codigo_imovel)
+        if isinstance(resultado, (bytes, bytearray)) and len(resultado) > 1000:
+            return True, resultado
+        return False, f"Falha ao gerar {rotulo_erro}."
+    except Exception as e:
+        return False, f"Erro ao gerar {rotulo_erro}: {e}"
+
+
+def executar_gerador_carrossel(codigo_imovel):
+    return _executar_modulo_zip(
+        gerador_carrossel,
+        erro_import_carrossel,
+        "gerar_carrossel",
+        codigo_imovel,
+        "o carrossel"
+    )
+
+
+def executar_gerador_capa_reels(codigo_imovel):
+    return _executar_modulo_zip(
+        gerador_capa_reels,
+        erro_import_capa_reels,
+        "gerar_capa_para_reels",
+        codigo_imovel,
+        "a capa para Reels"
+    )
+
+
+def executar_gerador_capa_post(codigo_imovel):
+    return _executar_modulo_zip(
+        gerador_capa_post,
+        erro_import_capa_post,
+        "gerar_capa_para_post",
+        codigo_imovel,
+        "a capa para Post"
+    )
+
+
+def executar_tratador_fotos(codigo_imovel):
+    if tratador_nuvem is None:
+        return False, "Módulo tratador_nuvem não encontrado."
+
+    try:
+        importlib.reload(tratador_nuvem)
+        service_drive = conectar_drive()
+        if service_drive is None:
+            return False, "Não foi possível conectar ao Google Drive."
+
+        logo_bytes = None
+        logo_path = Path("marca/logo.png")
+        if logo_path.exists():
+            with open(logo_path, "rb") as f:
+                logo_bytes = f.read()
+
+        with st.spinner(f"Processando fotos do imóvel {codigo_imovel}..."):
+            if hasattr(tratador_nuvem, "tratar"):
+                resultado = tratador_nuvem.tratar(
+                    codigo_imovel,
+                    service=service_drive,
+                    logo_bytes=logo_bytes
+                )
+            elif hasattr(tratador_nuvem, "tratar_fotos"):
+                resultado = tratador_nuvem.tratar_fotos(
+                    codigo_imovel,
+                    service=service_drive,
+                    logo_bytes=logo_bytes
+                )
+            else:
+                return False, "Função de tratamento não encontrada."
+
+        if not resultado:
+            return False, "Nenhuma foto foi tratada (pasta vazia ou não localizada)."
+
+        if isinstance(resultado, bytes):
+            zip_bytes = resultado
+        elif isinstance(resultado, bytearray):
+            zip_bytes = bytes(resultado)
+        elif hasattr(resultado, "getvalue"):
+            zip_bytes = resultado.getvalue()
+        elif hasattr(resultado, "read"):
+            resultado.seek(0)
+            zip_bytes = resultado.read()
+        else:
+            return False, "O tratamento não retornou um ZIP válido."
+
+        if not zip_bytes:
+            return False, "O ZIP gerado está vazio."
+
+        return True, zip_bytes
+
+    except Exception as e:
+        return False, f"Erro no tratamento: {e}"
+
+
+# =========================================================
+# SESSION STATE
+# =========================================================
+
+ESTADO_INICIAL = {
+    "codigo_busca": "",
+    "dados_imovel": None,
+    "confirmar_tratamento": False,
+    "fotos_tratadas_zip": None,
+    "fotos_tratadas_nome": "fotos_tratadas.zip",
+    "dossie_bytes": None,
+    "dossie_nome": "dossie.pdf",
+    "pdf_bytes": None,
+    "pdf_nome": "imovel.pdf",
+    "carrossel_resultado": None,
+    "capa_reels_resultado": None,
+    "capa_post_resultado": None,
+}
+
+for var, val in ESTADO_INICIAL.items():
+    if var not in st.session_state:
+        st.session_state[var] = val
+
+
+# =========================================================
+# CABEÇALHO E BUSCA DE IMÓVEL
+# =========================================================
+
+st.title("Carvalho Ferreira")
+st.caption("Cadastro de imóveis e geração de materiais")
+
+st.markdown("### Seleção de Imóvel")
+col_busca1, col_busca2 = st.columns([3, 1])
+
+with col_busca1:
+    codigo_input = st.text_input(
+        "Código do Imóvel",
+        value=st.session_state["codigo_busca"],
+        placeholder="Ex: CF003",
+        label_visibility="collapsed",
+        key="campo_codigo_principal",
+    )
+
+with col_busca2:
+    buscar = st.button(
+        "Buscar",
+        use_container_width=True,
+        type="primary",
+        key="btn_buscar_principal"
+    )
+
+codigo_digitado = (codigo_input or "").strip().upper()
+
+if (buscar and codigo_digitado) or (
+    codigo_digitado and codigo_digitado != st.session_state["codigo_busca"]
+):
+    st.session_state["codigo_busca"] = codigo_digitado
+
+    with st.spinner("Buscando dados na planilha..."):
+        dados_encontrados = buscar_imovel(codigo_digitado)
+
+    if dados_encontrados is None:
+        st.session_state["dados_imovel"] = None
+        st.warning(f"Registro {codigo_digitado} não localizado.")
+    else:
+        st.session_state["dados_imovel"] = dados_encontrados
+        carregar_dados_na_interface(dados_encontrados)
+
+    st.rerun()
+
+codigo_busca = st.session_state.get("codigo_busca", "").strip().upper()
+dados_imovel = st.session_state.get("dados_imovel", None)
+
+if codigo_busca and dados_imovel:
+    st.success(f"Imóvel **{codigo_busca}** carregado com sucesso!")
+
+
+# =========================================================
+# SIDEBAR (SEM BOTÃO DE MATERIAIS)
+# =========================================================
+
+st.sidebar.markdown("### Ações do Imóvel")
+st.sidebar.markdown("---")
+
+
+def _render_acao_zip(label_btn, label_download, chave_estado, prefixo_arquivo, runner, key_btn, key_dl):
+    if st.sidebar.button(label_btn, use_container_width=True, key=key_btn):
+        if not codigo_busca:
+            st.sidebar.error("Informe o código.")
+        else:
+            with st.spinner(f"Gerando {label_btn.lower()}..."):
+                ok, res = runner(codigo_busca)
+            if ok:
+                st.session_state[chave_estado] = res
+                st.sidebar.success("Gerado com sucesso.")
+            else:
+                st.sidebar.error(res)
+
+    res_atual = st.session_state.get(chave_estado)
+    if res_atual is not None and isinstance(res_atual, (bytes, bytearray)):
+        st.sidebar.download_button(
+            label_download,
+            data=res_atual,
+            file_name=f"{prefixo_arquivo}_{codigo_busca}.zip",
+            mime="application/zip",
+            use_container_width=True,
+            key=key_dl,
+        )
+
+
+# PDF
+if st.sidebar.button("Gerar PDF", use_container_width=True, key="btn_pdf"):
+    if not codigo_busca:
+        st.sidebar.error("Informe o código.")
+    else:
+        with st.spinner("Gerando PDF..."):
+            ok, res = executar_gerador_pdf(codigo_busca)
+        if ok:
+            st.session_state["pdf_bytes"] = res
+            st.session_state["pdf_nome"] = f"{codigo_busca}.pdf"
+            st.sidebar.success("PDF gerado.")
+        else:
+            st.sidebar.error(res)
+
+if st.session_state.get("pdf_bytes"):
+    st.sidebar.download_button(
+        "Baixar PDF",
+        data=st.session_state["pdf_bytes"],
+        file_name=st.session_state.get("pdf_nome", "imovel.pdf"),
+        mime="application/pdf",
+        use_container_width=True,
+        key="dl_pdf_sidebar",
+    )
+
+# Carrossel, Capa Reels e Capa Post
+_render_acao_zip(
+    "Gerar Carrossel",
+    "Baixar Carrossel (ZIP)",
+    "carrossel_resultado",
+    "carrossel",
+    executar_gerador_carrossel,
+    "btn_carrossel",
+    "dl_carrossel_bytes",
+)
+
+_render_acao_zip(
+    "Gerar Capa Reels",
+    "Baixar Capa Reels (ZIP)",
+    "capa_reels_resultado",
+    "capa_reels",
+    executar_gerador_capa_reels,
+    "btn_capa_reels",
+    "dl_capa_reels_bytes",
+)
+
+_render_acao_zip(
+    "Gerar Capa Post",
+    "Baixar Capa Post (ZIP)",
+    "capa_post_resultado",
+    "capa_post",
+    executar_gerador_capa_post,
+    "btn_capa_post",
+    "dl_capa_post_bytes",
+)
+
+# Tratar fotos
+if st.sidebar.button("Tratar fotos", use_container_width=True, key="btn_tratar"):
+    if not codigo_busca:
+        st.sidebar.error("Informe o código.")
+    else:
+        st.session_state["confirmar_tratamento"] = True
+
+if st.session_state.get("confirmar_tratamento"):
+    st.sidebar.warning("O tratamento pode demorar alguns minutos.")
+    a1, a2 = st.sidebar.columns(2)
+
+    with a1:
+        if st.button("Sim", use_container_width=True, key="trat_sim"):
+            st.session_state["confirmar_tratamento"] = False
+            ok, resultado = executar_tratador_fotos(codigo_busca)
+            if ok:
+                st.session_state["fotos_tratadas_zip"] = resultado
+                st.session_state["fotos_tratadas_nome"] = f"{codigo_busca}_fotos_tratadas.zip"
+                st.sidebar.success("Fotos tratadas com sucesso.")
+            else:
+                st.session_state["fotos_tratadas_zip"] = None
+                st.sidebar.warning(str(resultado))
+
+    with a2:
+        if st.button("Não", use_container_width=True, key="trat_nao"):
+            st.session_state["confirmar_tratamento"] = False
+
+if st.session_state.get("fotos_tratadas_zip"):
+    st.sidebar.markdown("### Fotos tratadas")
+    st.sidebar.download_button(
+        "Baixar Fotos Tratadas",
+        data=st.session_state["fotos_tratadas_zip"],
+        file_name=st.session_state.get("fotos_tratadas_nome", f"{codigo_busca}_fotos_tratadas.zip"),
+        mime="application/zip",
+        use_container_width=True,
+        type="primary",
+        key="dl_fotos_tratadas",
+    )
+
+# Dossiê Documental
+st.sidebar.markdown("---")
+
+if st.sidebar.button("📄 Gerar Dossiê Documental", use_container_width=True, key="btn_dossie"):
+    if not codigo_busca:
+        st.sidebar.error("Informe o código do imóvel primeiro.")
+    else:
+        with st.spinner("Consolidando Dossiê Documental PDF..."):
+            ok, pdf_bytes, info_res = executar_gerador_dossie(codigo_busca, dados_imovel)
+        if ok:
+            st.session_state["dossie_bytes"] = pdf_bytes
+            st.session_state["dossie_nome"] = (
+                info_res.get("nome_arquivo", f"Dossie_{codigo_busca}.pdf")
+                if isinstance(info_res, dict)
+                else f"Dossie_{codigo_busca}.pdf"
+            )
+            st.sidebar.success(
+                info_res.get("mensagem", "Dossiê gerado com sucesso!")
+                if isinstance(info_res, dict)
+                else "Dossiê gerado com sucesso!"
+            )
+        else:
+            st.sidebar.error(
+                info_res.get("mensagem", "Erro ao gerar Dossiê.")
+                if isinstance(info_res, dict)
+                else str(info_res)
+            )
+
+if st.session_state.get("dossie_bytes"):
+    st.sidebar.download_button(
+        "📥 Baixar Dossiê (PDF)",
+        data=st.session_state["dossie_bytes"],
+        file_name=st.session_state.get("dossie_nome", f"Dossie_{codigo_busca}.pdf"),
+        mime="application/pdf",
+        use_container_width=True,
+        type="primary",
+        key="dl_dossie_sidebar",
+    )
+
+
+# =========================================================
+# ABAS DO CADASTRO (SEM LEGENDAS)
+# =========================================================
+
+tab1, tab2, tab3 = st.tabs(["Identificação", "Dados Técnicos", "Divulgação"])
+
+with tab1:
+    col_a, col_b = st.columns(2)
+
+    with col_a:
+        novo_codigo = st.text_input("Código", key="f_codigo")
+        novo_tipo = st.text_input("Tipo", key="f_tipo")
+        novo_cidade = st.text_input("Cidade", key="f_cidade")
+        novo_bairro = st.text_input("Bairro", key="f_bairro")
+        novo_endereco = st.text_input("Endereço", key="f_endereco")
+
+    with col_b:
+        novo_proprietario = st.text_input("Proprietário", key="f_proprietario")
+        novo_contato = st.text_input("Contato", key="f_contato")
+        novo_status = st.text_input("Status", key="f_status")
+        novo_exclus = st.text_input("Exclusividade", key="f_exclus")
+        novo_data = st.text_input("Data", key="f_data")
+
+with tab2:
+    col_d, col_e = st.columns(2)
+
+    with col_d:
+        novo_valor = st.text_input("Valor", key="f_valor")
+        novo_area_util = st.text_input("Área Útil", key="f_area_util")
+        novo_area_total = st.text_input("Área Total", key="f_area_total")
+        novo_andar = st.text_input("Andar", key="f_andar")
+        novo_iptu = st.text_input("IPTU", key="f_iptu")
+        novo_condominio = st.text_input("Condomínio", key="f_condominio")
+
+    with col_e:
+        novo_dormitorios = st.text_input("Dormitórios", key="f_dormitorios")
+        novo_banheiros = st.text_input("Banheiros", key="f_banheiros")
+        novo_suites = st.text_input("Suítes", key="f_suites")
+        novo_vagas = st.text_input("Vagas", key="f_vagas")
+
+with tab3:
+    novo_titulo_1 = st.text_input("Título 1", key="f_titulo1")
+    novo_titulo_2 = st.text_input("Título 2", key="f_titulo2")
+    novo_titulo_3 = st.text_input("Título 3", key="f_titulo3")
+    novo_descricao = st.text_area("Descrição", height=150, key="f_descricao")
+    novo_obs_extras = st.text_area("Obs Extras", height=100, key="f_obs")
+
+    st.markdown("---")
+    st.markdown("### 🌐 Portal Público")
+
+    publicar_portal_atual = obter_valor(dados_imovel, "PUBLICAR NO PORTAL")
+    destaque_atual = obter_valor(dados_imovel, "DESTAQUE")
+
+    opcoes_publicacao = ["", "SIM", "NAO"]
+    if publicar_portal_atual and publicar_portal_atual.upper() not in opcoes_publicacao:
+        opcoes_publicacao.insert(0, publicar_portal_atual.upper())
+
+    indice_publicacao = 0
+    if publicar_portal_atual:
+        try:
+            indice_publicacao = opcoes_publicacao.index(publicar_portal_atual.upper())
+        except ValueError:
+            indice_publicacao = 0
+
+    novo_publicar_portal = st.selectbox(
+        "Publicar no Portal",
+        options=opcoes_publicacao,
+        index=indice_publicacao,
+        key="f_publicar_portal"
+    )
+
+    opcoes_destaque = ["", "SIM", "NAO"]
+    if destaque_atual and destaque_atual.upper() not in opcoes_destaque:
+        opcoes_destaque.insert(0, destaque_atual.upper())
+
+    indice_destaque = 0
+    if destaque_atual:
+        try:
+            indice_destaque = opcoes_destaque.index(destaque_atual.upper())
+        except ValueError:
+            indice_destaque = 0
+
+    novo_destaque = st.selectbox(
+        "Destaque",
+        options=opcoes_destaque,
+        index=indice_destaque,
+        key="f_destaque"
+    )
+
+    st.caption(
+        "O destaque só deve ser considerado quando o imóvel estiver marcado para publicação no portal."
+    )
+
+
+# =========================================================
+# CAMPOS AUXILIARES E SALVAR
+# =========================================================
+
+novo_link = obter_valor(dados_imovel, "LINK")
+novo_foto = obter_valor(dados_imovel, "FOTO")
+
+st.markdown("---")
+
+if st.button("Salvar atualizações", type="primary", use_container_width=True, key="btn_salvar"):
+    if not codigo_busca:
+        st.warning("Busque um imóvel primeiro.")
+    else:
+        dados_para_salvar = {
+            "CODIGO": novo_codigo,
+            "TIPO": novo_tipo,
+            "CIDADE": novo_cidade,
+            "BAIRRO": novo_bairro,
+            "ENDERECO": novo_endereco,
+            "PROPRIETARIO": novo_proprietario,
+            "CONTATO": novo_contato,
+            "VALOR": novo_valor,
+            "STATUS": novo_status,
+            "EXCLUS": novo_exclus,
+            "DATA": novo_data,
+            "LINK": novo_link,
+            "FOTO": novo_foto,
+            "DORMITORIOS": novo_dormitorios,
+            "BANHEIROS": novo_banheiros,
+            "SUITES": novo_suites,
+            "VAGAS": novo_vagas,
+            "AREA UTIL": novo_area_util,
+            "AREA TOTAL": novo_area_total,
+            "ANDAR": novo_andar,
+            "IPTU": novo_iptu,
+            "CONDOMINIO": novo_condominio,
+            "TITULO 1": novo_titulo_1,
+            "TITULO 2": novo_titulo_2,
+            "TITULO 3": novo_titulo_3,
+            "DESCRICAO": novo_descricao,
+            "OBS EXTRAS": novo_obs_extras,
+            "PUBLICAR NO PORTAL": novo_publicar_portal,
+            "DESTAQUE": novo_destaque,
+        }
+
+        with st.spinner("Salvando..."):
+            sucesso = salvar_dados(codigo_busca, dados_para_salvar)
+
+        if sucesso:
+            st.success("Dados atualizados com sucesso!")
+            dados_atualizados = buscar_imovel(codigo_busca)
+            if dados_atualizados:
+                st.session_state["dados_imovel"] = dados_atualizados
+                carregar_dados_na_interface(dados_atualizados)
+        else:
+            st.error("Não foi possível salvar.")
